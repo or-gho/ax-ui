@@ -1,0 +1,5 @@
+(library
+ (name ax_ui_ppx)
+ (wrapped false)
+ (libraries ppxlib ppxlib.astlib)
+ (kind ppx_deriver))
