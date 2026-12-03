@@ -581,3 +581,53 @@ let%expect_test "route_response maps route_result to Response.t" =
     <div><style>.ax-ff64b768 { color: red; }</style><p>method not allowed</p></div>
     |}]
 ;;
+
+let%expect_test "client_router view mounts into ax_dom doc" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/users/:id", `User; Ax_types.Method.Get, "/about", `About ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/users/7" in
+  let card = Ax_style.style [ "color", "red" ] in
+  let cls = Ax_style.class_ (Ax_style.hash_class card) in
+  let view _ params =
+    let id =
+      match Ax_router.Params.get params "id" with
+      | Some s -> s
+      | None -> "-"
+    in
+    Ax_ui.el "h1" [ Ax_ui.text ("user " ^ id) ] |> Ax_ui.with_style cls
+  in
+  let fallback = function
+    | Ax_ui.No_route -> Ax_ui.el "p" [ Ax_ui.text "not found" ]
+    | Ax_ui.Method_not_allowed _ -> Ax_ui.el "p" [ Ax_ui.text "method not allowed" ]
+    | Ax_ui.Matched _ -> assert false
+  in
+  let node_of_result = function
+    | Ax_ui.Matched (v, p) -> view v p
+    | r -> fallback r
+  in
+  let doc = ref (Ax_dom.create ()) in
+  let show name =
+    let node = node_of_result (Signal.get (Client_router.current router)) in
+    doc := Ax_dom.mount "#app" node !doc;
+    match Ax_dom.mounted_html "#app" !doc with
+    | Some h -> Printf.printf "%s=%s\n" name h
+    | None -> Printf.printf "%s=<unmounted>\n" name
+  in
+  show "matched";
+  router |> Client_router.navigate Ax_types.Method.Get "/about";
+  show "about";
+  router |> Client_router.navigate Ax_types.Method.Get "/nope";
+  show "no_route";
+  router |> Client_router.navigate Ax_types.Method.Post "/users/9";
+  show "mna";
+  [%expect
+    {|
+    matched=<h1 class="ax-ff64b768">user 7</h1>
+    about=<h1 class="ax-ff64b768">user -</h1>
+    no_route=<p>not found</p>
+    mna=<p>method not allowed</p>
+    |}]
+;;

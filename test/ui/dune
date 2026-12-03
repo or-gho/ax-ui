@@ -1,6 +1,6 @@
 (library
  (name test_ui)
- (libraries ax_ui ppx_expect qcheck-core)
+ (libraries ax_ui ax_dom ppx_expect qcheck-core)
  (preprocess
   (pps ppx_expect))
  (inline_tests))
