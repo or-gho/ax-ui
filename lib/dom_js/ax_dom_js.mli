@@ -48,3 +48,10 @@ val mounted_html : string -> doc -> string option
 (** [mounts doc] returns the current [(target, node)] pairs in
     most-recently-mounted-first order, mirroring [Ax_dom.mounts]. *)
 val mounts : doc -> (string * Ax_html.node) list
+
+(** Backend record for [Ax_ui.bind_with] that mounts into the real DOM
+    via this adapter. The record's [mount] and [unmount] fields delegate
+    to the functions above, so reactive bindings created with
+    [Ax_ui.bind_with Ax_dom_js.dom_backend] update the live document
+    on every signal change. *)
+val dom_backend : doc Ax_ui.dom_backend

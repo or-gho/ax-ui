@@ -51,3 +51,4 @@ let mounted_html target doc =
 ;;
 
 let mounts doc = List.map (fun e -> e.target, e.node) doc.entries
+let dom_backend = { Ax_ui.mount; Ax_ui.unmount }
