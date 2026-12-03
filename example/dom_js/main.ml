@@ -26,12 +26,28 @@ let view_page result =
   | Ax_ui.Method_not_allowed _ -> Ax_ui.el "p" [ Ax_ui.text "method not allowed" ]
 ;;
 
+let view_query params =
+  let body =
+    match params with
+    | [] -> "(no query params)"
+    | _ -> String.concat "\n" (List.map (fun (k, v) -> k ^ "=" ^ v) params)
+  in
+  Ax_ui.el "pre" [ Ax_ui.text body ]
+;;
+
 let () =
   let target = "#app" in
+  let query_target = "#query" in
   let doc = ref (Ax_dom_js.create ()) in
-  let router =
-    Client_router.create routes Ax_types.Method.Get (Ax_dom_js_history.current_path ())
+  let query_sig = Signal.make [] in
+  let sync_query path =
+    let _pathname, suffix = Ax_dom_js_history.split_path path in
+    Signal.set query_sig (Ax_dom_js_history.parse_query suffix)
   in
+  let initial = Ax_dom_js_history.current_path () in
+  let pathname, _suffix = Ax_dom_js_history.split_path initial in
+  sync_query initial;
+  let router = Client_router.create routes Ax_types.Method.Get pathname in
   let binding =
     Ax_ui.bind_with
       Ax_dom_js.dom_backend
@@ -40,12 +56,20 @@ let () =
       (Client_router.current router)
       doc
   in
+  let query_binding =
+    Ax_ui.bind_with Ax_dom_js.dom_backend query_target view_query query_sig doc
+  in
   let navigate path =
-    Client_router.navigate Ax_types.Method.Get path router;
-    Ax_dom_js_history.push_path path
+    assert (String.length path > 0 && path.[0] = '/');
+    let route_path, _suffix = Ax_dom_js_history.split_path path in
+    Client_router.navigate Ax_types.Method.Get route_path router;
+    Ax_dom_js_history.push_path path;
+    sync_query path
   in
   Ax_dom_js_history.on_popstate (fun path ->
-    Client_router.navigate Ax_types.Method.Get path router);
+    let route_path, _suffix = Ax_dom_js_history.split_path path in
+    Client_router.navigate Ax_types.Method.Get route_path router;
+    sync_query path);
   let show tag =
     Printf.printf
       "%s=%s\n"
@@ -57,9 +81,10 @@ let () =
   show "init";
   navigate "/about";
   show "about";
-  navigate "/users/42";
+  navigate "/users/42?tab=info&debug=1#top";
   show "user";
   Ax_ui.unbind binding;
+  Ax_ui.unbind query_binding;
   doc := Ax_dom_js.unmount_all !doc;
   show "after_unmount_all";
   Printf.printf "mounts=%d\n" (List.length (Ax_dom_js.mounts !doc))
