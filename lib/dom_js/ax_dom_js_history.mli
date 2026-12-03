@@ -42,3 +42,14 @@ val on_popstate : (string -> unit) -> unit
     Postcondition: [fst (split_path s)] contains no [?] or [#], and
     [snd (split_path s)] is either [""] or begins with [?] or [#]. *)
 val split_path : string -> string * string
+
+(** [parse_query s] parses a query string into [(key, value)] pairs.
+    Accepts an optional leading [?] (stripped) and truncates at the
+    first [#] (fragment ignored). Segments are split on [&]; empty
+    segments are dropped; a segment without [=] yields [(key, "")]; a
+    segment with multiple [=] splits on the first only (the rest stays
+    in the value). No percent-decoding is performed.
+
+    Postcondition: every returned key contains no [=], [&], [?], or
+    [#]. *)
+val parse_query : string -> (string * string) list

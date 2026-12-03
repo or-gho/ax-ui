@@ -36,3 +36,35 @@ let split_path s =
   assert (String.length suffix = 0 || suffix.[0] = '?' || suffix.[0] = '#');
   pathname, suffix
 ;;
+
+let parse_query s =
+  let s =
+    if String.length s > 0 && s.[0] = '?' then String.sub s 1 (String.length s - 1) else s
+  in
+  let s =
+    match String.index_opt s '#' with
+    | Some i -> String.sub s 0 i
+    | None -> s
+  in
+  let pairs =
+    List.filter_map
+      (fun seg ->
+         if seg = ""
+         then None
+         else (
+           let key, value =
+             match String.index_opt seg '=' with
+             | Some i ->
+               String.sub seg 0 i, String.sub seg (i + 1) (String.length seg - i - 1)
+             | None -> seg, ""
+           in
+           Some (key, value)))
+      (String.split_on_char '&' s)
+  in
+  assert (
+    List.for_all
+      (fun (key, _) ->
+         String.for_all (fun c -> c <> '=' && c <> '&' && c <> '?' && c <> '#') key)
+      pairs);
+  pairs
+;;
