@@ -682,3 +682,29 @@ let%expect_test "bind_dom unbind stops re-mounts idempotently" =
     after_unbind2=<p>n=1</p>
     |}]
 ;;
+
+let%expect_test "bind_with drives a custom backend and unbinds" =
+  let backend =
+    { Ax_ui.mount =
+        (fun target node doc -> Printf.sprintf "%s=%s" target (Ax_ui.render node) :: doc)
+    ; Ax_ui.unmount = (fun target doc -> Printf.sprintf "unmount=%s" target :: doc)
+    }
+  in
+  let count = Signal.make 0 in
+  let doc : string list ref = ref [] in
+  let view n = Ax_ui.el "p" [ Ax_ui.text ("n=" ^ string_of_int n) ] in
+  let binding = Ax_ui.bind_with backend "#app" view count doc in
+  let show tag = Printf.printf "%s=[%s]\n" tag (String.concat ";" (List.rev !doc)) in
+  show "init";
+  Signal.set count 1;
+  show "after_set";
+  Ax_ui.unbind binding;
+  Signal.set count 2;
+  show "after_unbind";
+  [%expect
+    {|
+    init=[#app=<p>n=0</p>]
+    after_set=[#app=<p>n=0</p>;#app=<p>n=1</p>]
+    after_unbind=[#app=<p>n=0</p>;#app=<p>n=1</p>]
+    |}]
+;;

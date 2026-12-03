@@ -154,15 +154,27 @@ let route_response ?(status = Ax_types.Status.ok) ?(styles = []) ~view ~fallback
 
 type dom_binding = { mutable active : bool }
 
-let bind_dom target view s doc =
+type 'doc dom_backend =
+  { mount : string -> node -> 'doc -> 'doc
+  ; unmount : string -> 'doc -> 'doc
+  }
+
+let dom_backend =
+  { mount = (fun target node doc -> Ax_dom.mount target node doc)
+  ; unmount = (fun target doc -> Ax_dom.unmount target doc)
+  }
+;;
+
+let bind_with backend target view s doc =
   assert (String.trim target <> "");
   let binding = { active = true } in
   let update () =
-    if binding.active then doc := Ax_dom.mount target (view (Signal.get s)) !doc
+    if binding.active then doc := backend.mount target (view (Signal.get s)) !doc
   in
   update ();
   Signal.subscribe (fun _ -> update ()) s;
   binding
 ;;
 
+let bind_dom target view s doc = bind_with dom_backend target view s doc
 let unbind b = b.active <- false

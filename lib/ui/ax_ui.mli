@@ -234,9 +234,47 @@ val route_response
   -> 'a route_result
   -> Ax_types.Response.t
 
-(** A handle returned by [bind_dom] controlling whether signal changes
-    still re-mount. Abstract. *)
+(** A handle returned by [bind_dom] or [bind_with] controlling whether
+    signal changes still re-mount. Abstract. *)
 type dom_binding
+
+(** A backend record describing how to mount and unmount a [node] at a
+    CSS selector [target] inside a document type ['doc]. The record is
+    intentionally minimal so the same reactive binding logic can drive
+    the headless [Ax_dom] shim, the [js_of_ocaml] browser adapter, or a
+    custom/test backend without [Ax_ui] depending on any backend
+    library.
+
+    [mount target node doc] must replace the target's content with the
+    rendered [node] and return the updated document.
+    [unmount target doc] must clear the target's content and return the
+    updated document. *)
+type 'doc dom_backend =
+  { mount : string -> node -> 'doc -> 'doc
+  ; unmount : string -> 'doc -> 'doc
+  }
+
+(** The default backend backed by the headless [Ax_dom] shim. *)
+val dom_backend : Ax_dom.doc dom_backend
+
+(** [bind_with backend target view s doc] is the backend-agnostic
+    version of [bind_dom]: it performs an initial mount of
+    [view (Signal.get s)] at [target] using [backend.mount], then
+    subscribes so every subsequent change to [s] re-mounts the
+    re-rendered node. There is no unsubscribe — the binding lives as
+    long as [s] does.
+
+    Precondition: [String.trim target <> ""].
+    Postcondition: immediately after the call, the backend's mount
+    function has been invoked with [target], [view (Signal.get s)], and
+    the document held by [doc]. *)
+val bind_with
+  :  'doc dom_backend
+  -> string
+  -> ('a -> node)
+  -> 'a Signal.t
+  -> 'doc ref
+  -> dom_binding
 
 (** [bind_dom target view s doc] performs an initial mount of
     [view (Signal.get s)] at [target] in the [Ax_dom.doc] held by the
