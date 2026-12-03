@@ -453,3 +453,13 @@ html=<div class="box"><span>hi</span></div>
 same=true
 |}]
 ;;
+
+let%expect_test "ax_ui with_style attaches class and style attrs" =
+  let node =
+    Ax_ui.el "div" [ Ax_ui.text "hi" ]
+    |> Ax_ui.with_style (Ax_style.classes [ "card"; "wide" ])
+    |> Ax_ui.with_style (Ax_style.style [ "color", "red" ])
+  in
+  print_endline (Ax_ui.render node);
+  [%expect {|<div class="card wide" style="color: red">hi</div>|}]
+;;

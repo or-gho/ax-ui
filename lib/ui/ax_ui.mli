@@ -177,3 +177,13 @@ val tag : node -> string option
     [Option.is_some (tag node)], so it is consistent with [tag] by
     construction. *)
 val is_el : node -> bool
+
+(** [with_style style node] attaches the [Ax_style] payload [style] to
+    element [node] as its corresponding attribute ([class] or [style]),
+    preserving attribute application order. Equivalent to
+    [Ax_html.attr (Ax_style.attr_name style) (Ax_style.value style)
+    node]; [node] must be an element (not [Text]).
+
+    Postcondition: [attrs (with_style s node) = attrs node @
+    [ (Ax_style.attr_name s, Ax_style.value s) ]. *)
+val with_style : Ax_style.t -> node -> node

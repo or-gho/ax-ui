@@ -48,6 +48,7 @@ let tag node =
 ;;
 
 let is_el node = Option.is_some (tag node)
+let with_style s node = Ax_html.attr (Ax_style.attr_name s) (Ax_style.value s) node
 
 let rec iter f node =
   f node;

@@ -1,0 +1,4 @@
+(library
+ (name ax_style)
+ (public_name ax-ui.style)
+ (modules ax_style))
