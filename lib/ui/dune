@@ -1,0 +1,5 @@
+(library
+ (name ax_ui)
+ (public_name ax-ui)
+ (modules ax_ui)
+ (libraries ax.types ax.router))
