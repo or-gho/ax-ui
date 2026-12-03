@@ -32,3 +32,13 @@ val push_path : string -> unit
     Postcondition: after registration, browser back/forward navigation
     invokes [f] with the new [window.location.pathname]. *)
 val on_popstate : (string -> unit) -> unit
+
+(** [split_path s] splits a path-plus-optional-[?query]/[#hash] string
+    into [(pathname, suffix)]. [pathname] is the prefix up to the first
+    [?] or [#] (or all of [s] when neither occurs); [suffix] is the
+    remainder including its leading [?] or [#], or [""] when absent.
+    Inverse of concatenation: [pathname ^ suffix = s].
+
+    Postcondition: [fst (split_path s)] contains no [?] or [#], and
+    [snd (split_path s)] is either [""] or begins with [?] or [#]. *)
+val split_path : string -> string * string

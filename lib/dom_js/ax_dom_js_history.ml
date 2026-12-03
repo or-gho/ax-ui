@@ -24,3 +24,15 @@ let on_popstate f =
        (Dom_html.listener (fun (_ : Dom_html.popStateEvent Js.t) -> f (current_path ())))
        Js._false)
 ;;
+
+let split_path s =
+  let n = String.length s in
+  let rec find i =
+    if i >= n then n else if s.[i] = '?' || s.[i] = '#' then i else find (i + 1)
+  in
+  let i = find 0 in
+  let pathname = String.sub s 0 i in
+  let suffix = String.sub s i (n - i) in
+  assert (String.length suffix = 0 || suffix.[0] = '?' || suffix.[0] = '#');
+  pathname, suffix
+;;
