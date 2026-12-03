@@ -12,3 +12,10 @@ let mounted_html target doc =
   | Some node -> Some (Ax_html.render node)
   | None -> None
 ;;
+
+let unmount target doc =
+  assert (String.trim target <> "");
+  List.filter (fun (t, _) -> t <> target) doc
+;;
+
+let mounts doc = doc

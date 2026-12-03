@@ -37,3 +37,36 @@ let%expect_test "ax_dom remount replaces target" =
    | None -> print_endline "missing");
   [%expect {|<p>v2 &amp; &lt;esc&gt;</p>|}]
 ;;
+
+let%expect_test "ax_dom unmount and mounts ordering" =
+  let el t = Ax_html.el "p" [ Ax_html.text t ] in
+  let doc =
+    Ax_dom.create ()
+    |> Ax_dom.mount "#a" (el "a1")
+    |> Ax_dom.mount "#b" (el "b1")
+    |> Ax_dom.mount "#a" (el "a2")
+  in
+  Printf.printf "order=%s\n" (String.concat "," (List.map fst (Ax_dom.mounts doc)));
+  let doc = Ax_dom.unmount "#missing" doc in
+  Printf.printf "noop=%d\n" (List.length (Ax_dom.mounts doc));
+  let doc = Ax_dom.unmount "#a" doc in
+  Printf.printf
+    "after=%s a=%s\n"
+    (String.concat "," (List.map fst (Ax_dom.mounts doc)))
+    (match Ax_dom.mounted_html "#a" doc with
+     | Some _ -> "some"
+     | None -> "none");
+  let doc = Ax_dom.mount "#a" (el "a3") doc in
+  Printf.printf
+    "remount=%s\n"
+    (match Ax_dom.mounted_html "#a" doc with
+     | Some h -> h
+     | None -> "missing");
+  [%expect
+    {|
+    order=#a,#b
+    noop=2
+    after=#b a=none
+    remount=<p>a3</p>
+    |}]
+;;

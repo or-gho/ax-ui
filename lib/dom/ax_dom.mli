@@ -34,3 +34,20 @@ val mount : string -> Ax_html.node -> doc -> doc
     Postcondition: [mounted_html target doc] is [Some _] iff [target]
     has been mounted and not replaced. *)
 val mounted_html : string -> doc -> string option
+
+(** [unmount target doc] removes the mount at [target], returning the
+    updated document. Unmounting a target that is not mounted is a
+    no-op. [target] must be non-blank.
+
+    Precondition: [String.trim target <> ""].
+    Postcondition: [mounted_html target (unmount target doc) = None]. *)
+val unmount : string -> doc -> doc
+
+(** [mounts doc] returns the current [(target, node)] pairs in the
+    document's storage order: most recently mounted (or re-mounted)
+    target first. The result is a snapshot — later [mount]/[unmount]
+    calls on [doc] do not affect it.
+
+    Postcondition: [List.length (mounts doc)] equals the number of
+    distinct mounted targets. *)
+val mounts : doc -> (string * Ax_html.node) list
