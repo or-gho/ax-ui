@@ -463,3 +463,24 @@ let%expect_test "ax_ui with_style attaches class and style attrs" =
   print_endline (Ax_ui.render node);
   [%expect {|<div class="card wide" style="color: red">hi</div>|}]
 ;;
+
+let%expect_test "render_styled_page wraps style element and node" =
+  let s = Ax_style.style [ "color", "red" ] in
+  let node =
+    Ax_ui.el "p" [ Ax_ui.text "hi" ]
+    |> Ax_ui.with_style (Ax_style.class_ (Ax_style.hash_class s))
+  in
+  let r = Ax_ui.render_styled_page ~styles:[ s ] node in
+  Printf.printf "status=%d\n" (Ax_types.Response.status_code r);
+  print_endline (Ax_types.Body.contents (Ax_types.Response.body r));
+  let plain = Ax_ui.render_styled_page ~styles:[] (Ax_ui.el "p" [ Ax_ui.text "hi" ]) in
+  Printf.printf "empty_status=%d\n" (Ax_types.Response.status_code plain);
+  print_endline (Ax_types.Body.contents (Ax_types.Response.body plain));
+  [%expect
+    {|
+status=200
+<div><style>.ax-ff64b768 { color: red; }</style><p class="ax-ff64b768">hi</p></div>
+empty_status=200
+<p>hi</p>
+|}]
+;;

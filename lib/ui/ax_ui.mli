@@ -187,3 +187,20 @@ val is_el : node -> bool
     Postcondition: [attrs (with_style s node) = attrs node @
     [ (Ax_style.attr_name s, Ax_style.value s) ]. *)
 val with_style : Ax_style.t -> node -> node
+
+(** [render_styled_page ?status ~styles node] renders [node] as an
+    [Ax_types.Response.t] via [Ax_html.to_response], injecting a
+    [<style>] element when [Ax_style.stylesheet styles] is non-empty.
+    In that case the page becomes
+    [<div><style>CSS</style>node</div>]; when the stylesheet is empty
+    (empty [styles] or only [Classes] payloads), [node] is rendered
+    directly with no wrapper. [status] defaults to
+    [Ax_types.Status.ok].
+
+    Postcondition: the response body equals [render page] where [page]
+    is the wrapped or direct node described above. *)
+val render_styled_page
+  :  ?status:Ax_types.Status.t
+  -> styles:Ax_style.t list
+  -> node
+  -> Ax_types.Response.t

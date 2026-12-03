@@ -50,6 +50,16 @@ let tag node =
 let is_el node = Option.is_some (tag node)
 let with_style s node = Ax_html.attr (Ax_style.attr_name s) (Ax_style.value s) node
 
+let render_styled_page ?(status = Ax_types.Status.ok) ~styles node =
+  let css = Ax_style.stylesheet styles in
+  let page =
+    if css = ""
+    then node
+    else Ax_html.el "div" [ Ax_html.el "style" [ Ax_html.text css ]; node ]
+  in
+  Ax_html.to_response ~status page
+;;
+
 let rec iter f node =
   f node;
   match node with
