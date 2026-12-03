@@ -1,6 +1,14 @@
 open Js_of_ocaml
 
-let current_path () = Js.to_string Dom_html.window##.location##.pathname
+let current_path () =
+  let loc = Dom_html.window##.location in
+  let pathname = Js.to_string loc##.pathname in
+  let search = Js.to_string loc##.search in
+  let hash = Js.to_string loc##.hash in
+  let path = pathname ^ search ^ hash in
+  assert (path <> "" && path.[0] = '/');
+  path
+;;
 
 let push_path path =
   assert (path <> "");

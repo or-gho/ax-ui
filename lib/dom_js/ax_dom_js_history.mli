@@ -6,8 +6,12 @@
     that touches the History API; [ax-ui] remains free of browser
     dependencies. *)
 
-(** [current_path ()] returns the current [window.location.pathname]
-    as an OCaml string (e.g. ["/users/9"]). *)
+(** [current_path ()] returns the current request target as an OCaml
+    string: [window.location.pathname] followed by [search] and [hash]
+    when present (e.g. ["/users/9?tab=info#top"]). [search] and [hash]
+    are empty strings when absent, so no stray separators appear.
+
+    Postcondition: the result is non-empty and begins with [/]. *)
 val current_path : unit -> string
 
 (** [push_path path] pushes [path] onto the browser history stack via
