@@ -1,6 +1,7 @@
 (library
  (name ax_dom_js)
- (modules ax_dom_js)
+ (modules ax_dom_js ax_dom_js_history)
+ (wrapped false)
  (libraries ax-ui ax-ui.dom ax-ui.html js_of_ocaml)
  (preprocess
   (pps js_of_ocaml-ppx)))
