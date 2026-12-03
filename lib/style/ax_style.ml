@@ -38,3 +38,46 @@ let attr_name = function
   | Classes _ -> "class"
   | Style _ -> "style"
 ;;
+
+let field s = string_of_int (String.length s) ^ ":" ^ s
+
+let canonical = function
+  | Classes names -> "C" ^ String.concat "" (List.map field names)
+  | Style decls ->
+    "S" ^ String.concat "" (List.map (fun (prop, v) -> field prop ^ field v) decls)
+;;
+
+let hash_string s =
+  let h = ref 0x811c9dc5 in
+  String.iter (fun c -> h := !h lxor Char.code c * 0x01000193 land 0xFFFFFFFF) s;
+  !h
+;;
+
+let hash_class t = "ax-" ^ Printf.sprintf "%08x" (hash_string (canonical t))
+
+let rule t =
+  match t with
+  | Style decls ->
+    let body =
+      String.concat " " (List.map (fun (prop, v) -> prop ^ ": " ^ v ^ ";") decls)
+    in
+    "." ^ hash_class t ^ " { " ^ body ^ " }"
+  | Classes _ -> assert false
+;;
+
+let stylesheet styles =
+  let seen = Hashtbl.create 8 in
+  let rules = ref [] in
+  List.iter
+    (fun t ->
+       match t with
+       | Classes _ -> ()
+       | Style _ ->
+         let key = canonical t in
+         if not (Hashtbl.mem seen key)
+         then (
+           Hashtbl.add seen key ();
+           rules := t :: !rules))
+    styles;
+  String.concat "\n" (List.rev_map rule !rules)
+;;

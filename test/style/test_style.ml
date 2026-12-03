@@ -15,3 +15,28 @@ let%expect_test "ax_style single class" =
   Printf.printf "%s=%s\n" (Ax_style.attr_name c) (Ax_style.value c);
   [%expect {|class=btn|}]
 ;;
+
+let%expect_test "ax_style hash_class is deterministic and valid" =
+  let s = Ax_style.style [ "color", "red"; "margin", "0 auto" ] in
+  let h1 = Ax_style.hash_class s in
+  let h2 = Ax_style.hash_class s in
+  let other = Ax_style.style [ "color", "blue" ] in
+  Printf.printf
+    "h=%s stable=%b distinct=%b\n"
+    h1
+    (h1 = h2)
+    (h1 <> Ax_style.hash_class other);
+  [%expect {| h=ax-5b1aea29 stable=true distinct=true |}]
+;;
+
+let%expect_test "ax_style stylesheet dedups and emits css" =
+  let s1 = Ax_style.style [ "color", "red" ] in
+  let s2 = Ax_style.style [ "display", "flex" ] in
+  let css = Ax_style.stylesheet [ s1; s2; s1 ] in
+  print_endline css;
+  [%expect
+    {|
+.ax-ff64b768 { color: red; }
+.ax-29823a2e { display: flex; }
+|}]
+;;
