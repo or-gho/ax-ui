@@ -24,13 +24,11 @@ val create : string -> t
     Postcondition: the result is non-empty. *)
 val label : t -> string
 
-(** A pure UI node tree: literal text or an element with a tag name,
-    ordered attributes, and ordered children. Contains no DOM or browser
-    types; constructors are private so the tag/attribute invariants are
-    only reachable through [el] and [attr]. *)
-type node = private
-  | Text of string
-  | El of string * (string * string) list * node list
+(** A pure UI node tree, owned by the [ax-html] layer: literal text or
+    an element with a tag name, ordered attributes, and ordered
+    children. Constructors are private to [Ax_html]; this layer adds
+    UI-side traversals and delegates construction/rendering. *)
+type node = Ax_html.node
 
 (** [text s] wraps literal text [s] as a node.
 

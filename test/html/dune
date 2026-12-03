@@ -1,0 +1,6 @@
+(library
+ (name test_html)
+ (libraries ax_html ax.types ppx_expect)
+ (preprocess
+  (pps ppx_expect))
+ (inline_tests))

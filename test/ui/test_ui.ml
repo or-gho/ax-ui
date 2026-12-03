@@ -438,3 +438,18 @@ let%expect_test "signal dispatch drives model and derived" =
 model=10 parity=even
 |}]
 ;;
+
+let%expect_test "ax_ui nodes interoperate with ax_html" =
+  let node =
+    Ax_ui.el "div" [ Ax_ui.el "span" [ Ax_ui.text "hi" ] ] |> Ax_ui.attr "class" "box"
+  in
+  Printf.printf "ui=%s\n" (Ax_ui.render node);
+  Printf.printf "html=%s\n" (Ax_html.render node);
+  Printf.printf "same=%b\n" (Ax_ui.render node = Ax_html.render node);
+  [%expect
+    {|
+ui=<div class="box"><span>hi</span></div>
+html=<div class="box"><span>hi</span></div>
+same=true
+|}]
+;;

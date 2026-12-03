@@ -1,0 +1,5 @@
+(library
+ (name ax_html)
+ (public_name ax-ui.html)
+ (modules ax_html)
+ (libraries ax.types))
