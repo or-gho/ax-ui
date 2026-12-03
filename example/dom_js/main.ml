@@ -55,18 +55,16 @@ let push_event events_sig ev =
     events_sig
 ;;
 
-let view_status = function
-  | Ax_dom_js_sse.Connecting -> Ax_ui.el "span" [ Ax_ui.text "connecting" ]
-  | Ax_dom_js_sse.Open -> Ax_ui.el "span" [ Ax_ui.text "open" ]
-  | Ax_dom_js_sse.Error -> Ax_ui.el "span" [ Ax_ui.text "error" ]
+let state_label = function
+  | Ax_dom_js_sse.Connecting -> "connecting"
+  | Ax_dom_js_sse.Open -> "open"
+  | Ax_dom_js_sse.Error -> "error"
 ;;
 
+let view_status s = Ax_ui.el "span" [ Ax_ui.text (state_label s) ]
+
 let () =
-  let target = "#app" in
-  let query_target = "#query" in
-  let events_target = "#events" in
-  let status_target = "#status" in
-  let doc = ref (Ax_dom_js.create ()) in
+  let scope = Ax_dom_js_island.create () in
   let query_sig = Signal.make [] in
   let events_sig = Signal.make [] in
   let status_sig = Signal.make Ax_dom_js_sse.Connecting in
@@ -78,29 +76,21 @@ let () =
   let pathname, _suffix = Ax_dom_js_history.split_path initial in
   sync_query initial;
   let router = Client_router.create routes Ax_types.Method.Get pathname in
-  let binding =
-    Ax_ui.bind_with
-      Ax_dom_js.dom_backend
-      target
-      view_page
-      (Client_router.current router)
-      doc
-  in
-  let query_binding =
-    Ax_ui.bind_with Ax_dom_js.dom_backend query_target view_query query_sig doc
-  in
-  let events_binding =
-    Ax_ui.bind_with Ax_dom_js.dom_backend events_target view_events events_sig doc
-  in
-  let status_binding =
-    Ax_ui.bind_with Ax_dom_js.dom_backend status_target view_status status_sig doc
-  in
+  Ax_dom_js_island.mount_signal
+    ~target:"#app"
+    view_page
+    (Client_router.current router)
+    scope;
+  Ax_dom_js_island.mount_signal ~target:"#query" view_query query_sig scope;
+  Ax_dom_js_island.mount_signal ~target:"#events" view_events events_sig scope;
+  Ax_dom_js_island.mount_signal ~target:"#status" view_status status_sig scope;
   let sse =
     Ax_dom_js_sse.connect
       ~on_state:(Signal.set status_sig)
       "/events"
       (push_event events_sig)
   in
+  Ax_dom_js_island.on_dispose (fun () -> Ax_dom_js_sse.close sse) scope;
   let navigate path =
     assert (String.length path > 0 && path.[0] = '/');
     let route_path, _suffix = Ax_dom_js_history.split_path path in
@@ -114,23 +104,16 @@ let () =
     sync_query path);
   let show tag =
     Printf.printf
-      "%s=%s\n"
+      "%s path=%s status=%s\n"
       tag
-      (match Ax_dom_js.mounted_html target !doc with
-       | Some h -> h
-       | None -> "<none>")
+      (Ax_dom_js_history.current_path ())
+      (state_label (Signal.get status_sig))
   in
   show "init";
   navigate "/about";
   show "about";
   navigate "/users/42?tab=info&debug=1#top";
   show "user";
-  Ax_ui.unbind binding;
-  Ax_ui.unbind query_binding;
-  Ax_ui.unbind events_binding;
-  Ax_ui.unbind status_binding;
-  Ax_dom_js_sse.close sse;
-  doc := Ax_dom_js.unmount_all !doc;
-  show "after_unmount_all";
-  Printf.printf "mounts=%d\n" (List.length (Ax_dom_js.mounts !doc))
+  Ax_dom_js_island.dispose scope;
+  show "disposed"
 ;;
