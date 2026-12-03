@@ -1,8 +1,15 @@
 open Js_of_ocaml
 
+type state =
+  | Connecting
+  | Open
+  | Error
+
 type t =
   { es : EventSource.eventSource Js.t
   ; mutable closed : bool
+  ; mutable st : state
+  ; on_state : state -> unit
   }
 
 let dispatch
@@ -19,12 +26,24 @@ let dispatch
   f evt
 ;;
 
-let connect url f =
+let set_state t s =
+  if t.st <> s
+  then (
+    t.st <- s;
+    t.on_state s)
+;;
+
+let connect ?(on_state = ignore) url f =
   assert (String.trim url <> "");
   let es = new%js EventSource.eventSource (Js.string url) in
+  let t = { es; closed = false; st = Connecting; on_state } in
   es##.onmessage := Dom.listener (dispatch f);
-  { es; closed = false }
+  es##.onopen := Dom.listener (fun _ -> set_state t Open);
+  es##.onerror := Dom.listener (fun _ -> set_state t Error);
+  t
 ;;
+
+let state t = t.st
 
 let close t =
   assert (not t.closed);
