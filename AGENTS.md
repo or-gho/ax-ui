@@ -37,6 +37,12 @@
 - **Snapshot promotion:** Never auto-promote `.corrected` files blindly. Inspect diffs first and promote only intentional changes; an unexpected snapshot diff may indicate a regression.
 - Standard OCaml 5.5 only: no OxCaml syntax (`@@ portable`, `@ local`, `exclave_`, `[@zero_alloc]`, unboxed types) outside the `oxcaml` workspace.
 
+## 5a. PPX Authoring (`ppxlib`)
+- `[@@ ... ]` type attributes land **first** (deriving types/validators/helpers via `Ppxlib.Deriving.Generator.V2`); `[% ... ]` expression/node extensions land **second** (via `Ppxlib.Extension.V3` + `Driver.register_transformation`). Follow `.agents/skills/ppx-authoring/SKILL.md`.
+- Every expansion must emit **idiomatic OCaml** — explicit types, standard constructs, `t`-last pipes, functions `< 40` lines, nesting `<= 3`, zero `Obj.magic` — with paired `assert` pre/postcondition airlocks where contracts have runtime invariants.
+- Generated code is **backend-agnostic**: it references only public `ax-ui`/`ax-ui.html`/`ax-ui.style`/`ax-ui.dom` contracts and must compile under plain `ocamlopt` and both `js`/`wasm` dune modes. Never emit `js_of_ocaml`/`wasm_of_ocaml` syntax; browser bindings stay inside `lib/dom_js`.
+- The ppx is a **build-time tool only**: no `ax-ui*` library may depend on it, and `dune runtest` stays native-only and fast.
+
 ## 6. Referenced Skills
 - `.agents/skills/paired-contracts/SKILL.md` — Boundary contracts and selective enforcement across module seams.
 - `.agents/skills/ocaml-testing/SKILL.md` — Test selection, `ppx_expect` snapshots, and `QCheck` suites in `test/`.
@@ -44,6 +50,8 @@
 - `.agents/skills/ax-perf-analysis/SKILL.md` — Allocation attribution, performance analysis, and benchmarking.
 - `.agents/skills/code-audit/SKILL.md` — Structural, anti-bloat, and hot-path preservation audit.
 - `.agents/skills/oxcaml-idioms/SKILL.md` — OxCaml syntax/unboxed-layout rules (`oxcaml` workspace only).
+- `.agents/skills/ppx-authoring/SKILL.md` — `ppxlib` `[@@ ... ]` derivers and `[% ... ]` extensions for `ax-ui` (idiomatic OCaml output, paired asserts, DAG & native-test preservation).
+- `.agents/skills/ui-navigation/SKILL.md` — Fast map of the `ax-ui` tree, build/test conventions, and worker-slice pitfalls.
 
 ## 7. Shell Environment (`fish`)
 - The host interactive shell is **`fish`**, NOT `bash`/`sh`.
