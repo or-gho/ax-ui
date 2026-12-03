@@ -636,7 +636,7 @@ let%expect_test "bind_dom mounts initially and re-mounts on set" =
   let count = Signal.make 1 in
   let doc = ref (Ax_dom.create ()) in
   let view n = Ax_ui.el "p" [ Ax_ui.text ("count=" ^ string_of_int n) ] in
-  Ax_ui.bind_dom "#app" view count doc;
+  ignore (Ax_ui.bind_dom "#app" view count doc);
   let show tag =
     match Ax_dom.mounted_html "#app" !doc with
     | Some h -> Printf.printf "%s=%s\n" tag h
@@ -652,5 +652,33 @@ let%expect_test "bind_dom mounts initially and re-mounts on set" =
     init=<p>count=1</p>
     after_set=<p>count=2</p>
     after_update=<p>count=12</p>
+    |}]
+;;
+
+let%expect_test "bind_dom unbind stops re-mounts idempotently" =
+  let count = Signal.make 0 in
+  let doc = ref (Ax_dom.create ()) in
+  let view n = Ax_ui.el "p" [ Ax_ui.text ("n=" ^ string_of_int n) ] in
+  let binding = Ax_ui.bind_dom "#app" view count doc in
+  let show tag =
+    match Ax_dom.mounted_html "#app" !doc with
+    | Some h -> Printf.printf "%s=%s\n" tag h
+    | None -> Printf.printf "%s=<unmounted>\n" tag
+  in
+  show "init";
+  Signal.set count 1;
+  show "bound";
+  Ax_ui.unbind binding;
+  Signal.set count 2;
+  show "after_unbind";
+  Ax_ui.unbind binding;
+  Signal.set count 3;
+  show "after_unbind2";
+  [%expect
+    {|
+    init=<p>n=0</p>
+    bound=<p>n=1</p>
+    after_unbind=<p>n=1</p>
+    after_unbind2=<p>n=1</p>
     |}]
 ;;

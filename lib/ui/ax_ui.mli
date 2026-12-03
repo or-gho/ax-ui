@@ -234,6 +234,10 @@ val route_response
   -> 'a route_result
   -> Ax_types.Response.t
 
+(** A handle returned by [bind_dom] controlling whether signal changes
+    still re-mount. Abstract. *)
+type dom_binding
+
 (** [bind_dom target view s doc] performs an initial mount of
     [view (Signal.get s)] at [target] in the [Ax_dom.doc] held by the
     reference [doc], then subscribes so every subsequent change to [s]
@@ -246,4 +250,15 @@ val route_response
     Postcondition: immediately after the call,
     [Ax_dom.mounted_html target !doc = Some (render (view
     (Signal.get s)))] (when [view]/[render] are pure). *)
-val bind_dom : string -> ('a -> node) -> 'a Signal.t -> Ax_dom.doc ref -> unit
+val bind_dom : string -> ('a -> node) -> 'a Signal.t -> Ax_dom.doc ref -> dom_binding
+
+(** [unbind b] deactivates binding [b]: future signal changes no longer
+    re-mount, but the already-mounted tree stays in the doc. Idempotent
+    — calling it twice (or on an already-inactive binding) is a no-op.
+    The underlying [Signal] listener remains registered (it becomes a
+    no-op thunk) since [Signal.subscribe] has no removal; this is a
+    deliberate minimal-teardown trade-off.
+
+    Postcondition: after [unbind b], further [Signal.set]/[update] on
+    the bound signal leaves [Ax_dom.mounted_html] unchanged. *)
+val unbind : dom_binding -> unit

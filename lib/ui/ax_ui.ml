@@ -152,9 +152,17 @@ let route_response ?(status = Ax_types.Status.ok) ?(styles = []) ~view ~fallback
       (fallback result)
 ;;
 
+type dom_binding = { mutable active : bool }
+
 let bind_dom target view s doc =
   assert (String.trim target <> "");
-  let update () = doc := Ax_dom.mount target (view (Signal.get s)) !doc in
+  let binding = { active = true } in
+  let update () =
+    if binding.active then doc := Ax_dom.mount target (view (Signal.get s)) !doc
+  in
   update ();
-  Signal.subscribe (fun _ -> update ()) s
+  Signal.subscribe (fun _ -> update ()) s;
+  binding
 ;;
+
+let unbind b = b.active <- false
