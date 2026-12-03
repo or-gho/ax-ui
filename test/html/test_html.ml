@@ -23,3 +23,23 @@ let%expect_test "ax_html to_response wraps rendered node" =
     nf status=404
     |}]
 ;;
+
+let%expect_test "ax_html to_buffer appends and matches render" =
+  let plain = Ax_html.el "p" [ Ax_html.text "hello" ] in
+  let escaped =
+    Ax_html.el "a" [ Ax_html.text "x<&>y" ] |> Ax_html.attr "title" "a\"b'c"
+  in
+  let buf = Buffer.create 16 in
+  Buffer.add_string buf "PRE:";
+  Ax_html.to_buffer buf plain;
+  Ax_html.to_buffer buf escaped;
+  Printf.printf "buf=%S\n" (Buffer.contents buf);
+  Printf.printf
+    "eq=%b\n"
+    (Buffer.contents buf = "PRE:" ^ Ax_html.render plain ^ Ax_html.render escaped);
+  [%expect
+    {|
+buf="PRE:<p>hello</p><a title=\"a&quot;b&#39;c\">x&lt;&amp;&gt;y</a>"
+eq=true
+|}]
+;;

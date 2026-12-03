@@ -42,6 +42,14 @@ val attr : string -> string -> node -> node
     order. *)
 val render : node -> string
 
+(** [to_buffer buf node] serializes [node] into the caller-supplied
+    [Buffer.t], appending to any existing contents — it never clears or
+    replaces [buf]. Escaping rules are identical to [render].
+
+    Postcondition: [Buffer.contents buf] after the call equals its
+    prior contents followed by [render node]. *)
+val to_buffer : Buffer.t -> node -> unit
+
 (** [to_response ?status node] renders [node] and wraps the HTML string
     in an [Ax_types.Response.t] via [Ax_types.Response.html]; [status]
     defaults to [Ax_types.Status.ok].

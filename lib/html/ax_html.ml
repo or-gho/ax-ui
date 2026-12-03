@@ -16,39 +16,43 @@ let attr name value node =
   | Text _ -> assert false
 ;;
 
-let escape f s =
-  let b = Buffer.create (String.length s) in
-  String.iter
-    (fun c ->
-       match f c with
-       | Some e -> Buffer.add_string b e
-       | None -> Buffer.add_char b c)
-    s;
-  Buffer.contents b
+let escape_text c =
+  match c with
+  | '&' -> Some "&amp;"
+  | '<' -> Some "&lt;"
+  | '>' -> Some "&gt;"
+  | _ -> None
 ;;
 
-let escape_text =
-  escape (function
-    | '&' -> Some "&amp;"
-    | '<' -> Some "&lt;"
-    | '>' -> Some "&gt;"
-    | _ -> None)
+let escape_attr c =
+  match c with
+  | '&' -> Some "&amp;"
+  | '<' -> Some "&lt;"
+  | '>' -> Some "&gt;"
+  | '"' -> Some "&quot;"
+  | '\'' -> Some "&#39;"
+  | _ -> None
 ;;
 
-let escape_attr =
-  escape (function
-    | '&' -> Some "&amp;"
-    | '<' -> Some "&lt;"
-    | '>' -> Some "&gt;"
-    | '"' -> Some "&quot;"
-    | '\'' -> Some "&#39;"
-    | _ -> None)
+let escape_into buf escape s =
+  let n = String.length s in
+  let rec loop i start =
+    if i = n
+    then (if start < n then Buffer.add_substring buf s start (n - start))
+    else (
+      match escape s.[i] with
+      | Some e ->
+        if start < i then Buffer.add_substring buf s start (i - start);
+        Buffer.add_string buf e;
+        loop (i + 1) (i + 1)
+      | None -> loop (i + 1) start)
+  in
+  loop 0 0
 ;;
 
-let render node =
-  let buf = Buffer.create 64 in
+let to_buffer buf node =
   let rec go = function
-    | Text s -> Buffer.add_string buf (escape_text s)
+    | Text s -> escape_into buf escape_text s
     | El (tag, attrs, children) ->
       assert (String.length tag > 0);
       Buffer.add_char buf '<';
@@ -59,7 +63,7 @@ let render node =
            Buffer.add_char buf ' ';
            Buffer.add_string buf name;
            Buffer.add_string buf "=\"";
-           Buffer.add_string buf (escape_attr value);
+           escape_into buf escape_attr value;
            Buffer.add_char buf '"')
         attrs;
       Buffer.add_char buf '>';
@@ -68,7 +72,12 @@ let render node =
       Buffer.add_string buf tag;
       Buffer.add_char buf '>'
   in
-  go node;
+  go node
+;;
+
+let render node =
+  let buf = Buffer.create 64 in
+  to_buffer buf node;
   Buffer.contents buf
 ;;
 
