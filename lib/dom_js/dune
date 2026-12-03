@@ -1,6 +1,6 @@
 (library
  (name ax_dom_js)
- (modules ax_dom_js ax_dom_js_history ax_dom_js_sse)
+ (modules ax_dom_js ax_dom_js_history ax_dom_js_island ax_dom_js_sse)
  (wrapped false)
  (libraries ax-ui ax-ui.dom ax-ui.html ax.types js_of_ocaml)
  (preprocess
