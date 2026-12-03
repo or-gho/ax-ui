@@ -49,6 +49,15 @@ val mounted_html : string -> doc -> string option
     most-recently-mounted-first order, mirroring [Ax_dom.mounts]. *)
 val mounts : doc -> (string * Ax_html.node) list
 
+(** [unmount_all doc] clears the children of every mounted target and
+    drops all registry entries. Page-owned target elements themselves
+    are preserved; only the content this adapter mounted is removed.
+    Unmounting an already-empty document is a no-op.
+
+    Postcondition: [mounts (unmount_all doc) = []] and every previously
+    mounted target's [mounted_html] is [None]. *)
+val unmount_all : doc -> doc
+
 (** Backend record for [Ax_ui.bind_with] that mounts into the real DOM
     via this adapter. The record's [mount] and [unmount] fields delegate
     to the functions above, so reactive bindings created with
