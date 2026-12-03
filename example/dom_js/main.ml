@@ -35,11 +35,33 @@ let view_query params =
   Ax_ui.el "pre" [ Ax_ui.text body ]
 ;;
 
+let max_events = 20
+
+let view_events events =
+  let body =
+    match events with
+    | [] -> "(no events)"
+    | _ ->
+      String.concat
+        "\n"
+        (List.map Ax_types.Sse.to_debug_string (List.filteri (fun i _ -> i < 5) events))
+  in
+  Ax_ui.el "pre" [ Ax_ui.text body ]
+;;
+
+let push_event events_sig ev =
+  Signal.update
+    (fun es -> ev :: List.filteri (fun i _ -> i < max_events - 1) es)
+    events_sig
+;;
+
 let () =
   let target = "#app" in
   let query_target = "#query" in
+  let events_target = "#events" in
   let doc = ref (Ax_dom_js.create ()) in
   let query_sig = Signal.make [] in
+  let events_sig = Signal.make [] in
   let sync_query path =
     let _pathname, suffix = Ax_dom_js_history.split_path path in
     Signal.set query_sig (Ax_dom_js_history.parse_query suffix)
@@ -59,6 +81,10 @@ let () =
   let query_binding =
     Ax_ui.bind_with Ax_dom_js.dom_backend query_target view_query query_sig doc
   in
+  let events_binding =
+    Ax_ui.bind_with Ax_dom_js.dom_backend events_target view_events events_sig doc
+  in
+  let sse = Ax_dom_js_sse.connect "/events" (push_event events_sig) in
   let navigate path =
     assert (String.length path > 0 && path.[0] = '/');
     let route_path, _suffix = Ax_dom_js_history.split_path path in
@@ -85,6 +111,8 @@ let () =
   show "user";
   Ax_ui.unbind binding;
   Ax_ui.unbind query_binding;
+  Ax_ui.unbind events_binding;
+  Ax_dom_js_sse.close sse;
   doc := Ax_dom_js.unmount_all !doc;
   show "after_unmount_all";
   Printf.printf "mounts=%d\n" (List.length (Ax_dom_js.mounts !doc))
