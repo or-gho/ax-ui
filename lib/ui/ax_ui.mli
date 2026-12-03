@@ -233,3 +233,17 @@ val route_response
   -> fallback:('a route_result -> node)
   -> 'a route_result
   -> Ax_types.Response.t
+
+(** [bind_dom target view s doc] performs an initial mount of
+    [view (Signal.get s)] at [target] in the [Ax_dom.doc] held by the
+    reference [doc], then subscribes so every subsequent change to [s]
+    (via [Signal.set]/[Signal.update]/[Signal.dispatch]) re-mounts the
+    re-rendered node at the same target. This is the reactive bridge
+    between [Signal] state and the [Ax_dom] shim; there is no
+    unsubscribe — the binding lives as long as [s] does.
+
+    Precondition: [String.trim target <> ""].
+    Postcondition: immediately after the call,
+    [Ax_dom.mounted_html target !doc = Some (render (view
+    (Signal.get s)))] (when [view]/[render] are pure). *)
+val bind_dom : string -> ('a -> node) -> 'a Signal.t -> Ax_dom.doc ref -> unit

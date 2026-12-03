@@ -631,3 +631,26 @@ let%expect_test "client_router view mounts into ax_dom doc" =
     mna=<p>method not allowed</p>
     |}]
 ;;
+
+let%expect_test "bind_dom mounts initially and re-mounts on set" =
+  let count = Signal.make 1 in
+  let doc = ref (Ax_dom.create ()) in
+  let view n = Ax_ui.el "p" [ Ax_ui.text ("count=" ^ string_of_int n) ] in
+  Ax_ui.bind_dom "#app" view count doc;
+  let show tag =
+    match Ax_dom.mounted_html "#app" !doc with
+    | Some h -> Printf.printf "%s=%s\n" tag h
+    | None -> Printf.printf "%s=<unmounted>\n" tag
+  in
+  show "init";
+  Signal.set count 2;
+  show "after_set";
+  Signal.update (fun n -> n + 10) count;
+  show "after_update";
+  [%expect
+    {|
+    init=<p>count=1</p>
+    after_set=<p>count=2</p>
+    after_update=<p>count=12</p>
+    |}]
+;;

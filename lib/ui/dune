@@ -3,4 +3,4 @@
  (public_name ax-ui)
  (modules ax_ui signal client_router)
  (wrapped false)
- (libraries ax_html ax_style ax.types ax.router))
+ (libraries ax_html ax_style ax_dom ax.types ax.router))

@@ -151,3 +151,10 @@ let route_response ?(status = Ax_types.Status.ok) ?(styles = []) ~view ~fallback
       ~styles
       (fallback result)
 ;;
+
+let bind_dom target view s doc =
+  assert (String.trim target <> "");
+  let update () = doc := Ax_dom.mount target (view (Signal.get s)) !doc in
+  update ();
+  Signal.subscribe (fun _ -> update ()) s
+;;
