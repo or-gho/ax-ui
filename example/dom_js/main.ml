@@ -6,9 +6,12 @@ let () =
   let target = "#app" in
   let doc = ref (Ax_dom_js.create ()) in
   let count = Signal.make 0 in
-  let mount () = doc := Ax_dom_js.mount target (view (Signal.get count)) !doc in
-  mount ();
-  Signal.subscribe (fun _ -> mount ()) count;
+  let backend =
+    { Ax_ui.mount = (fun target node doc -> Ax_dom_js.mount target node doc)
+    ; Ax_ui.unmount = (fun target doc -> Ax_dom_js.unmount target doc)
+    }
+  in
+  let binding = Ax_ui.bind_with backend target view count doc in
   Printf.printf
     "initial: %s\n"
     (match Ax_dom_js.mounted_html target !doc with
@@ -17,6 +20,13 @@ let () =
   Signal.set count 1;
   Printf.printf
     "after_set: %s\n"
+    (match Ax_dom_js.mounted_html target !doc with
+     | Some html -> html
+     | None -> "<none>");
+  Ax_ui.unbind binding;
+  Signal.set count 2;
+  Printf.printf
+    "after_unbind: %s\n"
     (match Ax_dom_js.mounted_html target !doc with
      | Some html -> html
      | None -> "<none>");
