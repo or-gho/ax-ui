@@ -55,13 +55,21 @@ let push_event events_sig ev =
     events_sig
 ;;
 
+let view_status = function
+  | Ax_dom_js_sse.Connecting -> Ax_ui.el "span" [ Ax_ui.text "connecting" ]
+  | Ax_dom_js_sse.Open -> Ax_ui.el "span" [ Ax_ui.text "open" ]
+  | Ax_dom_js_sse.Error -> Ax_ui.el "span" [ Ax_ui.text "error" ]
+;;
+
 let () =
   let target = "#app" in
   let query_target = "#query" in
   let events_target = "#events" in
+  let status_target = "#status" in
   let doc = ref (Ax_dom_js.create ()) in
   let query_sig = Signal.make [] in
   let events_sig = Signal.make [] in
+  let status_sig = Signal.make Ax_dom_js_sse.Connecting in
   let sync_query path =
     let _pathname, suffix = Ax_dom_js_history.split_path path in
     Signal.set query_sig (Ax_dom_js_history.parse_query suffix)
@@ -84,7 +92,15 @@ let () =
   let events_binding =
     Ax_ui.bind_with Ax_dom_js.dom_backend events_target view_events events_sig doc
   in
-  let sse = Ax_dom_js_sse.connect "/events" (push_event events_sig) in
+  let status_binding =
+    Ax_ui.bind_with Ax_dom_js.dom_backend status_target view_status status_sig doc
+  in
+  let sse =
+    Ax_dom_js_sse.connect
+      ~on_state:(Signal.set status_sig)
+      "/events"
+      (push_event events_sig)
+  in
   let navigate path =
     assert (String.length path > 0 && path.[0] = '/');
     let route_path, _suffix = Ax_dom_js_history.split_path path in
@@ -112,6 +128,7 @@ let () =
   Ax_ui.unbind binding;
   Ax_ui.unbind query_binding;
   Ax_ui.unbind events_binding;
+  Ax_ui.unbind status_binding;
   Ax_dom_js_sse.close sse;
   doc := Ax_dom_js.unmount_all !doc;
   show "after_unmount_all";
