@@ -47,13 +47,20 @@ let canonical = function
     "S" ^ String.concat "" (List.map (fun (prop, v) -> field prop ^ field v) decls)
 ;;
 
+let fnv_offset_basis = Int32.of_string "0x811c9dc5"
+let fnv_prime = Int32.of_string "16777619"
+
 let hash_string s =
-  let h = ref 0x811c9dc5 in
-  String.iter (fun c -> h := !h lxor Char.code c * 0x01000193 land 0xFFFFFFFF) s;
+  let h = ref fnv_offset_basis in
+  String.iter
+    (fun c ->
+       h := Int32.logxor !h (Int32.of_int (Char.code c));
+       h := Int32.mul !h fnv_prime)
+    s;
   !h
 ;;
 
-let hash_class t = "ax-" ^ Printf.sprintf "%08x" (hash_string (canonical t))
+let hash_class t = "ax-" ^ Printf.sprintf "%08lx" (hash_string (canonical t))
 
 let rule t =
   match t with

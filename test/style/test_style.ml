@@ -29,6 +29,13 @@ let%expect_test "ax_style hash_class is deterministic and valid" =
   [%expect {| h=ax-5b1aea29 stable=true distinct=true |}]
 ;;
 
+let%expect_test "ax_style hash_class covers classes payload" =
+  let c = Ax_style.class_ "btn" in
+  let multi = Ax_style.classes [ "card"; "wide" ] in
+  Printf.printf "single=%s multi=%s\n" (Ax_style.hash_class c) (Ax_style.hash_class multi);
+  [%expect {| single=ax-38933139 multi=ax-ebc13b5b |}]
+;;
+
 let%expect_test "ax_style stylesheet dedups and emits css" =
   let s1 = Ax_style.style [ "color", "red" ] in
   let s2 = Ax_style.style [ "display", "flex" ] in
