@@ -18,3 +18,13 @@ val current_path : unit -> string
     Postcondition: [current_path () = path] (modulo trailing-slash
     normalization by the browser). *)
 val push_path : string -> unit
+
+(** [on_popstate f] registers [f] to be called with the updated
+    [current_path ()] whenever the browser fires a [popstate] event
+    (back/forward navigation). The listener is attached to [window] in
+    the bubbling phase; there is no removal API — the listener lives as
+    long as the page.
+
+    Postcondition: after registration, browser back/forward navigation
+    invokes [f] with the new [window.location.pathname]. *)
+val on_popstate : (string -> unit) -> unit
