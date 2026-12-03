@@ -204,3 +204,32 @@ val render_styled_page
   -> styles:Ax_style.t list
   -> node
   -> Ax_types.Response.t
+
+(** [route_response ?status ?styles ~view ~fallback result] maps an
+    ['a route_result] to an [Ax_types.Response.t] via
+    [render_styled_page]. [result] is last so
+    [Signal.get (Client_router.current r) |> Ax_ui.route_response
+    ~view ~fallback] pipes cleanly.
+
+    - [Matched (value, params)]: renders [view value params] with
+      [status] (default [Ax_types.Status.ok]).
+    - [No_route]: renders [fallback result] with
+      [Ax_types.Status.not_found].
+    - [Method_not_allowed allowed]: renders [fallback result] with
+      [Ax_types.Status.method_not_allowed].
+
+    [fallback] is invoked only for non-[Matched] results; giving it the
+    whole [route_result] lets callers distinguish [No_route] from
+    [Method_not_allowed]. [styles] is forwarded to [render_styled_page]
+    (default [[]]).
+
+    Postcondition: [Response.status_code] of the result is [200] for
+    [Matched] (or [status] when given), [404] for [No_route], and [405]
+    for [Method_not_allowed]. *)
+val route_response
+  :  ?status:Ax_types.Status.t
+  -> ?styles:Ax_style.t list
+  -> view:('a -> Ax_router.Params.t -> node)
+  -> fallback:('a route_result -> node)
+  -> 'a route_result
+  -> Ax_types.Response.t

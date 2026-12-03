@@ -139,3 +139,15 @@ let route_lookup tbl meth path =
   | Ax_router.Simple.No_match -> No_route
   | Ax_router.Simple.Method_not_allowed ms -> Method_not_allowed ms
 ;;
+
+let route_response ?(status = Ax_types.Status.ok) ?(styles = []) ~view ~fallback result =
+  match result with
+  | Matched (value, params) -> render_styled_page ~status ~styles (view value params)
+  | No_route ->
+    render_styled_page ~status:Ax_types.Status.not_found ~styles (fallback result)
+  | Method_not_allowed _ ->
+    render_styled_page
+      ~status:Ax_types.Status.method_not_allowed
+      ~styles
+      (fallback result)
+;;

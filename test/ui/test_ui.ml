@@ -539,3 +539,45 @@ let%expect_test "client_router navigates and reacts" =
     miss=No_route
     |}]
 ;;
+
+let%expect_test "route_response maps route_result to Response.t" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/users/:id", `User; Ax_types.Method.Get, "/about", `About ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/users/7" in
+  let view _ params =
+    let id =
+      match Ax_router.Params.get params "id" with
+      | Some s -> s
+      | None -> "-"
+    in
+    Ax_ui.el "h1" [ Ax_ui.text ("user " ^ id) ]
+  in
+  let fallback = function
+    | Ax_ui.No_route -> Ax_ui.el "p" [ Ax_ui.text "not found" ]
+    | Ax_ui.Method_not_allowed _ -> Ax_ui.el "p" [ Ax_ui.text "method not allowed" ]
+    | Ax_ui.Matched _ -> assert false
+  in
+  let styles = [ Ax_style.style [ "color", "red" ] ] in
+  let show name r =
+    let resp = r |> Ax_ui.route_response ~styles ~view ~fallback in
+    Printf.printf "%s status=%d\n" name (Ax_types.Response.status_code resp);
+    print_endline (Ax_types.Body.contents (Ax_types.Response.body resp))
+  in
+  show "matched" (Signal.get (Client_router.current router));
+  router |> Client_router.navigate Ax_types.Method.Get "/nope";
+  show "no_route" (Signal.get (Client_router.current router));
+  router |> Client_router.navigate Ax_types.Method.Post "/users/7";
+  show "mna" (Signal.get (Client_router.current router));
+  [%expect
+    {|
+    matched status=200
+    <div><style>.ax-ff64b768 { color: red; }</style><h1>user 7</h1></div>
+    no_route status=404
+    <div><style>.ax-ff64b768 { color: red; }</style><p>not found</p></div>
+    mna status=405
+    <div><style>.ax-ff64b768 { color: red; }</style><p>method not allowed</p></div>
+    |}]
+;;
