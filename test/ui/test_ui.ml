@@ -484,3 +484,58 @@ empty_status=200
 <p>hi</p>
 |}]
 ;;
+
+let%expect_test "client_router navigates and reacts" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/", `Home
+      ; Ax_types.Method.Get, "/users/:id", `User
+      ; Ax_types.Method.Post, "/users", `Create
+      ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/" in
+  let show name =
+    match Signal.get (Client_router.current router) with
+    | Ax_ui.Matched (v, p) ->
+      Printf.printf
+        "%s=Matched[%s id=%s]\n"
+        name
+        (match v with
+         | `Home -> "home"
+         | `User -> "user"
+         | `Create -> "create"
+         | _ -> "?")
+        (match Ax_router.Params.get p "id" with
+         | Some s -> s
+         | None -> "-")
+    | Ax_ui.No_route -> Printf.printf "%s=No_route\n" name
+    | Ax_ui.Method_not_allowed ms ->
+      Printf.printf
+        "%s=Method_not_allowed[%s]\n"
+        name
+        (String.concat "," (List.map Ax_types.Method.to_string ms))
+  in
+  Signal.subscribe (fun _ -> print_string "sub fired\n") (Client_router.current router);
+  show "init";
+  router |> Client_router.navigate Ax_types.Method.Get "/users/42";
+  show "param";
+  router |> Client_router.navigate Ax_types.Method.Post "/users";
+  show "post";
+  router |> Client_router.navigate Ax_types.Method.Delete "/users/42";
+  show "wrong_m";
+  router |> Client_router.navigate Ax_types.Method.Get "/nope";
+  show "miss";
+  [%expect
+    {|
+    init=Matched[home id=-]
+    sub fired
+    param=Matched[user id=42]
+    sub fired
+    post=Matched[create id=-]
+    sub fired
+    wrong_m=Method_not_allowed[GET]
+    sub fired
+    miss=No_route
+    |}]
+;;
