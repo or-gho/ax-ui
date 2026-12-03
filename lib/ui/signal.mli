@@ -1,0 +1,69 @@
+(** Minimal pure reactive primitive for the [ax-ui] layer.
+
+    A [Signal.t] is a mutable cell holding a value of type [a]; readers
+    observe the current value via [get], writers replace it via [set].
+    [map] derives a new signal that recomputes eagerly whenever its
+    source changes. No DOM, [js_of_ocaml], subscriber graph beyond
+    direct derivation, or cycle detection yet. *)
+
+(** A mutable reactive cell holding a value of type [a]. The
+    representation is private; all access goes through [make], [get],
+    [set], [update], and [map]. *)
+type 'a t
+
+(** [make v] creates a new signal holding [v].
+
+    Postcondition: [get (make v) = v]. *)
+val make : 'a -> 'a t
+
+(** [get s] returns the current value of [s].
+
+    Postcondition: [get s] equals the most recent value passed to
+    [make], [set], or a successful [update] for [s]. *)
+val get : 'a t -> 'a
+
+(** [set s v] replaces the value of [s] with [v] and synchronously
+    notifies all derived signals, which recompute and propagate in turn.
+
+    Postcondition: [get s = v] immediately after the call returns, and
+    every [map]-derived signal of [s] holds [f v] once notification
+    completes. *)
+val set : 'a t -> 'a -> unit
+
+(** [update f s] replaces the value of [s] with [f (get s)] — a
+    read-modify-write in one step, notifying derived signals like
+    [set].
+
+    Postcondition: [get s = f old] where [old] is the value of [s]
+    immediately before the call. *)
+val update : ('a -> 'a) -> 'a t -> unit
+
+(** [map f src] creates a derived signal holding [f (get src)],
+    recomputed eagerly every time [src] changes via [set] or [update].
+    Chained [map]s propagate depth-first in derivation order.
+
+    Postcondition: at every quiescent point (after any [set]/[update]
+    notification completes), [get (map f src) = f (get src)].
+
+    Note: the result is a regular signal — writing to it directly with
+    [set] is permitted by the type but breaks the derivation invariant
+    until the next source change. Treat derived signals as read-only. *)
+val map : ('a -> 'b) -> 'a t -> 'b t
+
+(** [subscribe f s] attaches [f] to [s] so that it is invoked with the
+    new value whenever [s] changes via [set] or [update]. [f] is NOT
+    invoked at subscription time — only on subsequent changes.
+    Listeners run in subscription order after the value is written, so
+    [f] observes the post-update value via [get]-equivalent timing.
+
+    There is no unsubscribe; the listener lives as long as [s]. *)
+val subscribe : ('a -> unit) -> 'a t -> unit
+
+(** [dispatch step state msg] applies the pure reducer [step] to the
+    current model of [state] with message [msg], writing the result via
+    [update] — so derived signals and subscribers are notified exactly
+    as for a direct [set].
+
+    Postcondition: [get state = step old_model msg] where [old_model]
+    is the value of [state] immediately before the call. *)
+val dispatch : ('model -> 'msg -> 'model) -> 'model t -> 'msg -> unit

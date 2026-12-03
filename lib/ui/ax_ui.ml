@@ -156,3 +156,39 @@ let route_label meth pattern =
   | Error e -> Error e
   | Ok _ -> Ok (Ax_types.Method.to_string meth ^ " " ^ pattern)
 ;;
+
+let format_routes routes =
+  let rec go acc = function
+    | [] -> Ok (String.concat "\n" (List.rev acc))
+    | (meth, pattern) :: rest ->
+      (match route_label meth pattern with
+       | Error e -> Error e
+       | Ok label -> go (label :: acc) rest)
+  in
+  go [] routes
+;;
+
+type 'a route_result =
+  | Matched of 'a * Ax_router.Params.t
+  | No_route
+  | Method_not_allowed of Ax_types.Method.t list
+
+type 'a routes = 'a Ax_router.Simple.t
+
+let routes entries =
+  let rec go tbl = function
+    | [] -> Ok tbl
+    | (meth, pattern, value) :: rest ->
+      (match Ax_router.Simple.add tbl meth pattern value with
+       | Ok tbl' -> go tbl' rest
+       | Error e -> Error e)
+  in
+  go (Ax_router.Simple.create ()) entries
+;;
+
+let route_lookup tbl meth path =
+  match Ax_router.Simple.lookup tbl meth path with
+  | Ax_router.Simple.Match (value, params) -> Matched (value, params)
+  | Ax_router.Simple.No_match -> No_route
+  | Ax_router.Simple.Method_not_allowed ms -> Method_not_allowed ms
+;;

@@ -129,6 +129,45 @@ val attrs : node -> (string * string) list
     ^ " " ^ pattern]. *)
 val route_label : Ax_types.Method.t -> string -> (string, string) result
 
+(** [format_routes routes] validates each [(method, pattern)] pair in
+    [routes] via [route_label] and, if all are valid, returns [Ok] with
+    the labels joined by newlines in input order. Returns [Error] with
+    the first [Path_pattern.compile] error encountered; validation
+    stops at the first invalid route. The empty list yields [Ok ""].
+
+    Postcondition: [Ok s] implies [s] is the newline-joined sequence of
+    [route_label] outputs for every pair in [routes]. *)
+val format_routes : (Ax_types.Method.t * string) list -> (string, string) result
+
+(** The result of a route-table lookup: the matched value with its
+    extracted path parameters, no match, or a method mismatch listing
+    the methods registered for the same path. *)
+type 'a route_result =
+  | Matched of 'a * Ax_router.Params.t
+  | No_route
+  | Method_not_allowed of Ax_types.Method.t list
+
+(** An immutable route table built from [(method, pattern, value)]
+    entries via [Ax_router.Simple]; abstract. *)
+type 'a routes
+
+(** [routes entries] builds a route table, registering each
+    [(method, pattern, value)] triple in order via
+    [Ax_router.Simple.add]. Returns [Error] with the first registration
+    error (invalid pattern or duplicate method+pattern pair).
+
+    Postcondition: [Ok t] implies every entry was accepted by
+    [Ax_router.Simple.add]. *)
+val routes : (Ax_types.Method.t * string * 'a) list -> ('a routes, string) result
+
+(** [route_lookup tbl meth path] looks up [meth path] in [tbl],
+    returning [Matched] with the value and extracted params,
+    [No_route], or [Method_not_allowed] with the registered methods.
+
+    Postcondition: [Matched (v, ps)] implies the route for [meth]
+    matched [path] yielding params [ps]. *)
+val route_lookup : 'a routes -> Ax_types.Method.t -> string -> 'a route_result
+
 (** [tag node] returns the tag name of an [El] node, or [None] for
     [Text].
 

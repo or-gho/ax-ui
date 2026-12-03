@@ -264,3 +264,177 @@ ERR `*` wildcard must be the last segment
 ERR pattern must start with '/'
 |}]
 ;;
+
+let%expect_test "signal make/get/set" =
+  let count = Signal.make 0 in
+  let label = Signal.make "idle" in
+  Printf.printf "initial=%d label=%s\n" (Signal.get count) (Signal.get label);
+  Signal.set count 41;
+  Signal.set label "loading";
+  Printf.printf "after=%d label=%s\n" (Signal.get count) (Signal.get label);
+  Signal.set count (-1);
+  Printf.printf "final=%d label=%s\n" (Signal.get count) (Signal.get label);
+  [%expect
+    {|
+initial=0 label=idle
+after=41 label=loading
+final=-1 label=loading
+|}]
+;;
+
+let%expect_test "signal update read-modify-write" =
+  let count = Signal.make 10 in
+  count |> Signal.update (fun n -> n + 5);
+  Printf.printf "after_add=%d\n" (Signal.get count);
+  count |> Signal.update (fun n -> n * 2);
+  count |> Signal.update (fun n -> n - 3);
+  Printf.printf "final=%d\n" (Signal.get count);
+  [%expect
+    {|
+after_add=15
+final=27
+|}]
+;;
+
+let%expect_test "signal map derives eagerly through chains" =
+  let src = Signal.make 1 in
+  let dbl = src |> Signal.map (fun n -> n * 2) in
+  let plus = dbl |> Signal.map (fun n -> n + 10) in
+  Printf.printf "initial dbl=%d plus=%d\n" (Signal.get dbl) (Signal.get plus);
+  Signal.set src 5;
+  Printf.printf "after_set dbl=%d plus=%d\n" (Signal.get dbl) (Signal.get plus);
+  src |> Signal.update (fun n -> n + 1);
+  Printf.printf "after_update dbl=%d plus=%d\n" (Signal.get dbl) (Signal.get plus);
+  [%expect
+    {|
+initial dbl=2 plus=12
+after_set dbl=10 plus=20
+after_update dbl=12 plus=22
+|}]
+;;
+
+let%expect_test "signal subscribe order and coexistence with map" =
+  let s = Signal.make 1 in
+  let dbl = s |> Signal.map (fun n -> n * 2) in
+  s |> Signal.subscribe (fun v -> Printf.printf "sub1=%d\n" v);
+  s |> Signal.subscribe (fun _ -> Printf.printf "sub2 dbl=%d\n" (Signal.get dbl));
+  print_endline "ready";
+  Signal.set s 4;
+  s |> Signal.update (fun n -> n + 1);
+  [%expect
+    {|
+ready
+sub1=4
+sub2 dbl=8
+sub1=5
+sub2 dbl=10
+|}]
+;;
+
+let%expect_test "format_routes validates and joins labels" =
+  let show name r =
+    match r with
+    | Ok s -> Printf.printf "%s=Ok[%s]\n" name s
+    | Error e -> Printf.printf "%s=Err[%s]\n" name e
+  in
+  show
+    "valid"
+    (Ax_ui.format_routes
+       [ Ax_types.Method.Get, "/"
+       ; Ax_types.Method.Post, "/users/:id"
+       ; Ax_types.Method.Custom "PURGE", "/cache/*"
+       ]);
+  show "empty" (Ax_ui.format_routes []);
+  show
+    "invalid"
+    (Ax_ui.format_routes
+       [ Ax_types.Method.Get, "/ok"
+       ; Ax_types.Method.Delete, "bad"
+       ; Ax_types.Method.Get, "/also-bad"
+       ]);
+  [%expect
+    {|
+valid=Ok[GET /
+POST /users/:id
+PURGE /cache/*]
+empty=Ok[]
+invalid=Err[pattern must start with '/']
+|}]
+;;
+
+let%expect_test "route table lookup with params" =
+  let tbl =
+    match
+      Ax_ui.routes
+        [ Ax_types.Method.Get, "/", "home"
+        ; Ax_types.Method.Get, "/users/:id", "user"
+        ; Ax_types.Method.Post, "/users", "create"
+        ]
+    with
+    | Ok t -> t
+    | Error e -> failwith e
+  in
+  let show name r =
+    match r with
+    | Ax_ui.Matched (v, p) ->
+      Printf.printf
+        "%s=Matched[%s id=%s]\n"
+        name
+        v
+        (match Ax_router.Params.get p "id" with
+         | Some x -> x
+         | None -> "-")
+    | Ax_ui.No_route -> Printf.printf "%s=No_route\n" name
+    | Ax_ui.Method_not_allowed ms ->
+      Printf.printf
+        "%s=Method_not_allowed[%s]\n"
+        name
+        (String.concat "," (List.map Ax_types.Method.to_string ms))
+  in
+  show "root" (Ax_ui.route_lookup tbl Ax_types.Method.Get "/");
+  show "param" (Ax_ui.route_lookup tbl Ax_types.Method.Get "/users/42");
+  show "post" (Ax_ui.route_lookup tbl Ax_types.Method.Post "/users");
+  show "miss" (Ax_ui.route_lookup tbl Ax_types.Method.Get "/nope");
+  show "wrong_m" (Ax_ui.route_lookup tbl Ax_types.Method.Delete "/users/42");
+  [%expect
+    {|
+root=Matched[home id=-]
+param=Matched[user id=42]
+post=Matched[create id=-]
+miss=No_route
+wrong_m=Method_not_allowed[GET]
+|}]
+;;
+
+let%expect_test "routes rejects duplicates and bad patterns" =
+  let show name r =
+    match r with
+    | Ok _ -> print_endline (name ^ "=Ok")
+    | Error e -> Printf.printf "%s=Err[%s]\n" name e
+  in
+  show "dup" (Ax_ui.routes [ Ax_types.Method.Get, "/a", 1; Ax_types.Method.Get, "/a", 2 ]);
+  show "badpat" (Ax_ui.routes [ Ax_types.Method.Get, "no-slash", 3 ]);
+  [%expect
+    {|
+dup=Err[duplicate route]
+badpat=Err[pattern must start with '/']
+|}]
+;;
+
+let%expect_test "signal dispatch drives model and derived" =
+  let step m = function
+    | `Inc -> m + 1
+    | `Dec -> m - 1
+    | `Add n -> m + n
+  in
+  let model = Signal.make 0 in
+  let parity = model |> Signal.map (fun n -> if n mod 2 = 0 then "even" else "odd") in
+  `Inc |> Signal.dispatch step model;
+  `Add 10 |> Signal.dispatch step model;
+  `Dec |> Signal.dispatch step model;
+  Printf.printf "model=%d parity=%s\n" (Signal.get model) (Signal.get parity);
+  [%expect
+    {|
+model=10 parity=even
+|}]
+;;
