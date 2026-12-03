@@ -1,0 +1,39 @@
+let%expect_test "ax_dom create and mount render deterministically" =
+  let doc = Ax_dom.create () in
+  Printf.printf
+    "empty=%s\n"
+    (match Ax_dom.mounted_html "#app" doc with
+     | Some _ -> "some"
+     | None -> "none");
+  let doc =
+    doc
+    |> Ax_dom.mount "#app" (Ax_html.el "h1" [ Ax_html.text "hello" ])
+    |> Ax_dom.mount
+         "#nav"
+         (Ax_html.el "a" [ Ax_html.text "home" ] |> Ax_html.attr "href" "/")
+  in
+  (match Ax_dom.mounted_html "#app" doc with
+   | Some h -> print_endline h
+   | None -> print_endline "missing");
+  (match Ax_dom.mounted_html "#nav" doc with
+   | Some h -> print_endline h
+   | None -> print_endline "missing");
+  [%expect
+    {|
+    empty=none
+    <h1>hello</h1>
+    <a href="/">home</a>
+    |}]
+;;
+
+let%expect_test "ax_dom remount replaces target" =
+  let doc =
+    Ax_dom.create ()
+    |> Ax_dom.mount "#app" (Ax_html.el "p" [ Ax_html.text "v1" ])
+    |> Ax_dom.mount "#app" (Ax_html.el "p" [ Ax_html.text "v2 & <esc>" ])
+  in
+  (match Ax_dom.mounted_html "#app" doc with
+   | Some h -> print_endline h
+   | None -> print_endline "missing");
+  [%expect {|<p>v2 &amp; &lt;esc&gt;</p>|}]
+;;

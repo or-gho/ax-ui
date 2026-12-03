@@ -1,0 +1,5 @@
+(library
+ (name ax_dom)
+ (public_name ax-ui.dom)
+ (modules ax_dom)
+ (libraries ax-ui.html))

@@ -1,0 +1,6 @@
+(library
+ (name test_dom)
+ (libraries ax_dom ax-ui.html ppx_expect)
+ (preprocess
+  (pps ppx_expect))
+ (inline_tests))
