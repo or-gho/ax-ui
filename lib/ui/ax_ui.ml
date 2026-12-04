@@ -115,6 +115,14 @@ let rec fold f acc node =
   | Ax_html.El (_, _, children) -> List.fold_left (fold f) acc children
 ;;
 
+let rec fold_deep f acc node =
+  match node with
+  | Ax_html.Text _ -> f acc node
+  | Ax_html.El (_, _, children) ->
+    let acc = List.fold_left (fold_deep f) acc children in
+    f acc node
+;;
+
 let rec exists p node =
   if p node
   then true

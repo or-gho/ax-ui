@@ -140,6 +140,20 @@ val iter : (node -> unit) -> node -> unit
     node sequence with initial value [acc]. *)
 val fold : ('a -> node -> 'a) -> 'a -> node -> 'a
 
+(** [fold_deep f acc node] is the post-order counterpart of [fold]:
+    children are folded first (left to right), then [f] is applied to
+    the node itself. Where [fold] visits a parent before its
+    descendants, [fold_deep] visits every descendant before its
+    parent, so the accumulator can aggregate bottom-up (e.g. subtree
+    sizes) — useful when a node's contribution depends on its
+    children's results.
+
+    Postcondition: [f] is invoked exactly once per node; the sequence
+    of nodes passed to [f] is the post-order traversal of [node]
+    (children left to right, then the node), and the result equals
+    folding [f] over that sequence with initial value [acc]. *)
+val fold_deep : ('a -> node -> 'a) -> 'a -> node -> 'a
+
 (** [exists p node] reports whether any node in the tree satisfies [p],
     searching in pre-order and stopping at the first match.
 

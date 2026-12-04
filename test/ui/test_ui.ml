@@ -297,6 +297,35 @@ let%expect_test "mapi_deep assigns pre-order indices bottom-up" =
     {| <div data-i="0"><p data-i="1">a</p><section data-i="3"><span data-i="4">b</span><span data-i="6">c</span></section></div> |}]
 ;;
 
+let%expect_test "fold_deep folds children before parent (post-order)" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el
+          "section"
+          [ Ax_ui.el "span" [ Ax_ui.text "b" ]; Ax_ui.el "span" [ Ax_ui.text "c" ] ]
+      ]
+  in
+  let label n =
+    match Ax_ui.tag n with
+    | Some t -> t
+    | None -> "text"
+  in
+  let order =
+    Ax_ui.fold_deep (fun acc n -> label n :: acc) [] tree |> List.rev |> String.concat " "
+  in
+  let pre =
+    Ax_ui.fold (fun acc n -> label n :: acc) [] tree |> List.rev |> String.concat " "
+  in
+  Printf.printf "deep: %s\npre:  %s\n" order pre;
+  [%expect
+    {|
+      deep: text p text span text span section div
+      pre:  div p text section span text span text
+    |}]
+;;
+
 let%expect_test "attrs reads back attribute list in order" =
   let show name n =
     Printf.printf
