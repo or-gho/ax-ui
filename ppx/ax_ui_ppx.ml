@@ -15,6 +15,16 @@ let mdot (m : string) (s : string) (loc : AL.t) : H.lid =
   { txt = LI.Ldot (LI.Lident m, s); loc }
 ;;
 
+let mpath (segs : string list) (loc : AL.t) : H.lid =
+  let rec build acc = function
+    | [] -> acc
+    | s :: rest -> build (LI.Ldot (acc, s)) rest
+  in
+  match segs with
+  | [] -> assert false
+  | s :: rest -> { txt = build (LI.Lident s) rest; loc }
+;;
+
 let mstr (s : string) (loc : AL.t) : H.str = { txt = s; loc }
 
 let is_string_lid (li : LI.t) =
@@ -40,6 +50,25 @@ let is_string_ty (t : core_type) =
 let is_string_option_ty (t : core_type) =
   match t.ptyp_desc with
   | Ptyp_constr ({ txt = li; loc = _ }, [ arg ]) -> is_option_lid li && is_string_ty arg
+  | _ -> false
+;;
+
+let is_int_lid (li : LI.t) =
+  match li with
+  | LI.Lident "int" -> true
+  | LI.Ldot (LI.Lident "Stdlib", "int") -> true
+  | _ -> false
+;;
+
+let is_int_ty (t : core_type) =
+  match t.ptyp_desc with
+  | Ptyp_constr ({ txt = li; loc = _ }, []) -> is_int_lid li
+  | _ -> false
+;;
+
+let is_int_option_ty (t : core_type) =
+  match t.ptyp_desc with
+  | Ptyp_constr ({ txt = li; loc = _ }, [ arg ]) -> is_option_lid li && is_int_ty arg
   | _ -> false
 ;;
 
@@ -186,19 +215,6 @@ let gen_fn ~loc fields =
   H.Exp.fun_ ~loc Nolabel None (H.Pat.var ~loc pairs_str) body
 ;;
 
-let str_decl td =
-  let loc = td.ptype_loc in
-  if td.ptype_params <> []
-  then AL.raise_errorf ~loc "[@@deriving ax_query] does not support type parameters"
-  else (
-    let fields = fields_of_decl td in
-    [ H.Str.value
-        ~loc
-        Nonrecursive
-        [ H.Vb.mk ~loc (H.Pat.var ~loc (mstr "of_query_pairs" loc)) (gen_fn ~loc fields) ]
-    ])
-;;
-
 let string_ty ~loc = H.Typ.constr ~loc (mlid "string" loc) []
 
 let pairs_ty ~loc =
@@ -208,37 +224,197 @@ let pairs_ty ~loc =
     [ H.Typ.tuple ~loc [ string_ty ~loc; string_ty ~loc ] ]
 ;;
 
+let query_fn_ty ~loc name =
+  H.Typ.arrow ~loc Nolabel (pairs_ty ~loc) (H.Typ.constr ~loc (mlid name loc) [])
+;;
+
+let str_decl td =
+  let loc = td.ptype_loc in
+  if td.ptype_params <> []
+  then AL.raise_errorf ~loc "[@@deriving ax_query] does not support type parameters"
+  else (
+    let fields = fields_of_decl td in
+    [ H.Str.value
+        ~loc
+        Nonrecursive
+        [ H.Vb.mk
+            ~loc
+            (H.Pat.var ~loc (mstr "of_query_pairs" loc))
+            (H.Exp.constraint_
+               ~loc
+               (gen_fn ~loc fields)
+               (query_fn_ty ~loc td.ptype_name.txt))
+        ]
+    ])
+;;
+
 let sig_decl td =
   let loc = td.ptype_loc in
-  let ty =
-    H.Typ.arrow
-      ~loc
-      Nolabel
-      (pairs_ty ~loc)
-      (H.Typ.constr ~loc (mlid td.ptype_name.txt loc) [])
-  in
+  let ty = query_fn_ty ~loc td.ptype_name.txt in
   [ H.Sig.value ~loc (H.Val.mk ~loc (mstr "of_query_pairs" loc) ty) ]
 ;;
 
-let single_decl ctxt tds =
+let single_decl deriver ctxt tds =
   match tds with
   | [ td ] -> td
   | td :: _ ->
     AL.raise_errorf
       ~loc:td.ptype_loc
-      "[@@deriving ax_query] expects a single type declaration"
+      "[@@deriving %s] expects a single type declaration"
+      deriver
   | [] ->
     Location.raise_errorf
       ~loc:(Expansion_context.Deriver.derived_item_loc ctxt)
-      "[@@deriving ax_query] expects a single type declaration"
+      "[@@deriving %s] expects a single type declaration"
+      deriver
 ;;
 
 let str_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
-  str_decl (single_decl ctxt tds)
+  str_decl (single_decl "ax_query" ctxt tds)
 ;;
 
 let sig_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
-  sig_decl (single_decl ctxt tds)
+  sig_decl (single_decl "ax_query" ctxt tds)
+;;
+
+(* [@@deriving ax_sse] *)
+
+type sse_arg =
+  | Sse_data
+  | Sse_event of bool
+  | Sse_id of bool
+  | Sse_retry of bool
+
+let sse_arg_of_decl (ld : label_declaration) =
+  let name = ld.pld_name.txt in
+  let t = ld.pld_type in
+  let opt =
+    match name with
+    | "event" | "id" -> is_string_option_ty t
+    | "retry_ms" -> is_int_option_ty t
+    | _ -> false
+  in
+  match name, t.ptyp_desc with
+  | "data", _ when is_string_ty t -> Sse_data
+  | "event", _ when is_string_ty t || is_string_option_ty t -> Sse_event opt
+  | "id", _ when is_string_ty t || is_string_option_ty t -> Sse_id opt
+  | "retry_ms", _ when is_int_ty t || is_int_option_ty t -> Sse_retry opt
+  | _ ->
+    AL.raise_errorf
+      ~loc:ld.pld_loc
+      "[@@deriving ax_sse] field [%s] needs type [string], [string option], [int], or \
+       [int option]; [data : string] is required and [event]/[id] take string types \
+       while [retry_ms] takes int types"
+      name
+;;
+
+let sse_args_of_decl (td : type_declaration) =
+  match td.ptype_kind with
+  | Ptype_record lds when lds <> [] ->
+    let args = List.map sse_arg_of_decl lds in
+    if List.exists (fun a -> a = Sse_data) args
+    then args
+    else
+      AL.raise_errorf
+        ~loc:td.ptype_loc
+        "[@@deriving ax_sse] expects a required [data : string] field"
+  | Ptype_record [] ->
+    AL.raise_errorf ~loc:td.ptype_loc "[@@deriving ax_sse] expects a non-empty record"
+  | _ -> AL.raise_errorf ~loc:td.ptype_loc "[@@deriving ax_sse] expects a record type"
+;;
+
+let sse_label name opt = if opt then Asttypes.Optional name else Asttypes.Labelled name
+
+let gen_sse_fn ~loc name args =
+  let x_id = mlid "x" loc in
+  let x_str = mstr "x" loc in
+  let x_ty = H.Typ.constr ~loc (mlid name loc) [] in
+  let field_expr fname = H.Exp.field ~loc (H.Exp.ident ~loc x_id) (mlid fname loc) in
+  let labeled =
+    List.filter_map
+      (fun arg ->
+         match arg with
+         | Sse_data -> None
+         | Sse_event opt -> Some (sse_label "event" opt, field_expr "event")
+         | Sse_id opt -> Some (sse_label "id" opt, field_expr "id")
+         | Sse_retry opt -> Some (sse_label "retry_ms" opt, field_expr "retry_ms"))
+      args
+  in
+  let app =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "Ax_types"; "Sse"; "event" ] loc))
+      (labeled @ [ Nolabel, field_expr "data" ])
+  in
+  let e_id = mlid "e" loc in
+  let body =
+    H.Exp.let_
+      ~loc
+      Nonrecursive
+      [ H.Vb.mk ~loc (H.Pat.var ~loc (mstr "e" loc)) app ]
+      (H.Exp.sequence
+         ~loc
+         (H.Exp.assert_
+            ~loc
+            (H.Exp.apply
+               ~loc
+               (H.Exp.ident ~loc (mlid "=" loc))
+               [ Nolabel, H.Exp.field ~loc (H.Exp.ident ~loc e_id) (mlid "data" loc)
+               ; Nolabel, field_expr "data"
+               ]))
+         (H.Exp.ident ~loc e_id))
+  in
+  H.Exp.fun_ ~loc Nolabel None (H.Pat.constraint_ ~loc (H.Pat.var ~loc x_str) x_ty) body
+;;
+
+let sse_fn_ty ~loc name =
+  H.Typ.arrow
+    ~loc
+    Nolabel
+    (H.Typ.constr ~loc (mlid name loc) [])
+    (H.Typ.constr ~loc (mpath [ "Ax_types"; "Sse"; "event" ] loc) [])
+;;
+
+let str_decl_sse td =
+  let loc = td.ptype_loc in
+  if td.ptype_params <> []
+  then AL.raise_errorf ~loc "[@@deriving ax_sse] does not support type parameters"
+  else (
+    let args = sse_args_of_decl td in
+    [ H.Str.value
+        ~loc
+        Nonrecursive
+        [ H.Vb.mk
+            ~loc
+            (H.Pat.var ~loc (mstr "to_sse_event" loc))
+            (H.Exp.constraint_
+               ~loc
+               (gen_sse_fn ~loc td.ptype_name.txt args)
+               (sse_fn_ty ~loc td.ptype_name.txt))
+        ]
+    ])
+;;
+
+let sig_decl_sse td =
+  let loc = td.ptype_loc in
+  let ty = sse_fn_ty ~loc td.ptype_name.txt in
+  [ H.Sig.value ~loc (H.Val.mk ~loc (mstr "to_sse_event" loc) ty) ]
+;;
+
+let str_sse_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
+  str_decl_sse (single_decl "ax_sse" ctxt tds)
+;;
+
+let sig_sse_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
+  sig_decl_sse (single_decl "ax_sse" ctxt tds)
+;;
+
+let () =
+  ignore
+    (Deriving.add
+       ~str_type_decl:(Deriving.Generator.V2.make_noarg str_sse_gen)
+       ~sig_type_decl:(Deriving.Generator.V2.make_noarg sig_sse_gen)
+       "ax_sse")
 ;;
 
 let () =

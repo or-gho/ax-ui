@@ -1,6 +1,6 @@
 (library
  (name test_ax_ui_ppx)
- (libraries ppx_expect)
+ (libraries ax.types ppx_expect)
  (preprocess
   (pps ppx_expect ax_ui_ppx))
  (inline_tests))
