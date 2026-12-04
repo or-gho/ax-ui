@@ -43,3 +43,40 @@ buf="PRE:<p>hello</p><a title=\"a&quot;b&#39;c\">x&lt;&amp;&gt;y</a>"
 eq=true
 |}]
 ;;
+
+let%expect_test "ax_html set_attr replaces and appends" =
+  let node =
+    Ax_html.el "div" []
+    |> Ax_html.attr "id" "a"
+    |> Ax_html.attr "class" "x"
+    |> Ax_html.set_attr "id" "b"
+    |> Ax_html.set_attr "title" "t"
+  in
+  print_endline (Ax_html.render node);
+  [%expect {| <div class="x" id="b" title="t"></div> |}]
+;;
+
+let%expect_test "ax_html set_attr dedups repeated attr names" =
+  let node =
+    Ax_html.el "div" []
+    |> Ax_html.attr "class" "a"
+    |> Ax_html.attr "id" "i"
+    |> Ax_html.attr "class" "b"
+    |> Ax_html.set_attr "class" "c"
+  in
+  print_endline (Ax_html.render node);
+  [%expect {| <div id="i" class="c"></div> |}]
+;;
+
+let%expect_test "ax_html remove_attr drops names and keeps order" =
+  let node =
+    Ax_html.el "div" []
+    |> Ax_html.attr "id" "i"
+    |> Ax_html.attr "class" "c"
+    |> Ax_html.attr "title" "t"
+    |> Ax_html.remove_attr "class"
+    |> Ax_html.remove_attr "absent"
+  in
+  print_endline (Ax_html.render node);
+  [%expect {| <div id="i" title="t"></div> |}]
+;;

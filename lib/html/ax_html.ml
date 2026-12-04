@@ -16,6 +16,22 @@ let attr name value node =
   | Text _ -> assert false
 ;;
 
+let set_attr name value node =
+  assert (String.trim name <> "");
+  match node with
+  | El (tag, attrs, children) ->
+    El (tag, List.filter (fun (n, _) -> n <> name) attrs @ [ name, value ], children)
+  | Text _ -> assert false
+;;
+
+let remove_attr name node =
+  assert (String.trim name <> "");
+  match node with
+  | El (tag, attrs, children) ->
+    El (tag, List.filter (fun (n, _) -> n <> name) attrs, children)
+  | Text _ -> assert false
+;;
+
 let escape_text c =
   match c with
   | '&' -> Some "&amp;"

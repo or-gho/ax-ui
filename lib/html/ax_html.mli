@@ -35,6 +35,33 @@ val el : string -> node list -> node
     [(name, value)]. *)
 val attr : string -> string -> node -> node
 
+(** [set_attr name value node] sets attribute [name] to [value] on
+    element [node]: every existing attribute named [name] is removed
+    (including duplicates produced by repeated [attr]) and
+    [(name, value)] is appended at the end. Unlike [attr] — which
+    always appends and may produce duplicate names — [set_attr]
+    guarantees at most one attribute per name for the names it sets.
+    [name] is a trusted internal attribute name (non-blank).
+
+    Precondition: [String.trim name <> ""] and [node] is an element
+    (not [Text]). Applying [set_attr] to [Text] is a contract violation.
+    Postcondition: [set_attr n v node] renders identically to
+    [remove_attr n node |> attr n v] and contains exactly one attribute
+    named [n]. *)
+val set_attr : string -> string -> node -> node
+
+(** [remove_attr name node] removes every attribute named [name] from
+    element [node], preserving the order of the remaining attributes.
+    Removing an absent name is a no-op. [name] is a trusted internal
+    attribute name (non-blank).
+
+    Precondition: [String.trim name <> ""] and [node] is an element
+    (not [Text]). Applying [remove_attr] to [Text] is a contract
+    violation.
+    Postcondition: the result's attribute list contains no pair whose
+    name equals [name], in the original relative order. *)
+val remove_attr : string -> node -> node
+
 (** [render node] serializes [node] to a canonical HTML string. Text
     escapes ampersand and angle brackets; attribute values additionally
     escape double-quote and apostrophe. Attribute names are emitted
