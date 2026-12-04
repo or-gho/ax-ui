@@ -46,13 +46,39 @@ val navigate : Ax_types.Method.t -> string -> 'a t -> unit
 (** [can_go_back r] reports whether [back r] would change the
     request — true iff at least one [navigate] has recorded a previous
     request. Point-in-time predicate (not a signal): re-check after
-    each navigation. *)
+    each navigation, or use [can_go_back_signal] for a reactive view. *)
 val can_go_back : 'a t -> bool
 
 (** [can_go_forward r] reports whether [forward r] would change the
     request — true iff a [back] has been taken since the last
-    [navigate]. Point-in-time predicate (not a signal). *)
+    [navigate]. Point-in-time predicate (not a signal): re-check after
+    each navigation, or use [can_go_forward_signal] for a reactive
+    view. *)
 val can_go_forward : 'a t -> bool
+
+(** [can_go_back_signal r] returns a [bool Signal.t] tracking
+    [can_go_back r] reactively: it holds [false] initially (the stacks
+    start empty) and notifies subscribers whenever a [navigate],
+    [back], or [forward] changes whether the back stack is non-empty.
+    Subscribe or [Signal.map] over it directly — e.g. to enable or
+    disable a back button without manual re-checks. The signal is
+    created once at [create] and shared across calls.
+
+    Postcondition: at every quiescent point, [Signal.get
+    (can_go_back_signal r) = can_go_back r]. Like [current], the
+    result is read-only — do not [Signal.set] it directly. *)
+val can_go_back_signal : 'a t -> bool Signal.t
+
+(** [can_go_forward_signal r] returns a [bool Signal.t] tracking
+    [can_go_forward r] reactively: it holds [false] initially and
+    notifies subscribers whenever a [navigate], [back], or [forward]
+    changes whether the forward stack is non-empty. Created once at
+    [create] and shared across calls.
+
+    Postcondition: at every quiescent point, [Signal.get
+    (can_go_forward_signal r) = can_go_forward r]. Like [current],
+    the result is read-only — do not [Signal.set] it directly. *)
+val can_go_forward_signal : 'a t -> bool Signal.t
 
 (** [back r] restores the most recently navigated-away request, if
     any, moving the current request onto the forward stack. No-op when

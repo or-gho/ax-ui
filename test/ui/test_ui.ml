@@ -904,6 +904,40 @@ let%expect_test "client_router back/forward history navigation" =
     |}]
 ;;
 
+let%expect_test "client_router can_go_*_signal track history reactively" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/a", `A
+      ; Ax_types.Method.Get, "/b", `B
+      ; Ax_types.Method.Get, "/c", `C
+      ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/a" in
+  let back_sig = Client_router.can_go_back_signal router in
+  let fwd_sig = Client_router.can_go_forward_signal router in
+  Printf.printf "init back=%b fwd=%b\n" (Signal.get back_sig) (Signal.get fwd_sig);
+  back_sig |> Signal.subscribe (fun b -> Printf.printf "  back_sig -> %b\n" b);
+  fwd_sig |> Signal.subscribe (fun f -> Printf.printf "  fwd_sig -> %b\n" f);
+  router |> Client_router.navigate Ax_types.Method.Get "/b";
+  router |> Client_router.navigate Ax_types.Method.Get "/c";
+  Client_router.back router;
+  Client_router.back router;
+  Client_router.forward router;
+  router |> Client_router.navigate Ax_types.Method.Get "/b";
+  Printf.printf "final back=%b fwd=%b\n" (Signal.get back_sig) (Signal.get fwd_sig);
+  [%expect
+    {|
+    init back=false fwd=false
+      back_sig -> true
+      fwd_sig -> true
+      back_sig -> false
+      back_sig -> true
+      fwd_sig -> false
+    final back=true fwd=false
+    |}]
+;;
+
 let%expect_test "route_response maps route_result to Response.t" =
   let tbl =
     Ax_ui.routes
