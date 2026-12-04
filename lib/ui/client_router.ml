@@ -38,6 +38,7 @@ let navigate meth path r =
   Signal.set r.request (meth, path)
 ;;
 
+let replace meth path r = Signal.set r.request (meth, path)
 let can_go_back r = r.back <> []
 let can_go_forward r = r.fwd <> []
 let can_go_back_signal r = r.back_ok

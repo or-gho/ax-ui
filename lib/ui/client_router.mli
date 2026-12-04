@@ -43,6 +43,20 @@ val current : 'a t -> 'a Ax_ui.route_result Signal.t
     [Signal.get (current r)] reflects the new lookup. *)
 val navigate : Ax_types.Method.t -> string -> 'a t -> unit
 
+(** [replace meth path r] sets the router's request to [(meth, path)]
+    WITHOUT recording it in the navigation history — unlike [navigate],
+    the back and forward stacks are left untouched, so [back r] still
+    returns to the entry before the replaced one and the replaced
+    request never appears in history. Use for redirects and URL
+    normalization where the intermediate request should not be
+    navigable back to. Like [navigate], [meth] and [path] come first
+    so [r |> Client_router.replace meth path] pipes cleanly.
+
+    Postcondition: [Signal.get (request r) = (meth, path)] and
+    [Signal.get (current r)] reflects the new lookup;
+    [can_go_back r] and [can_go_forward r] are unchanged. *)
+val replace : Ax_types.Method.t -> string -> 'a t -> unit
+
 (** [can_go_back r] reports whether [back r] would change the
     request — true iff at least one [navigate] has recorded a previous
     request. Point-in-time predicate (not a signal): re-check after

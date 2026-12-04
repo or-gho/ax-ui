@@ -976,6 +976,41 @@ let%expect_test "client_router back/forward history navigation" =
     |}]
 ;;
 
+let%expect_test "client_router replace bypasses history recording" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/a", `A
+      ; Ax_types.Method.Get, "/b", `B
+      ; Ax_types.Method.Get, "/c", `C
+      ; Ax_types.Method.Get, "/d", `D
+      ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/a" in
+  let path () = snd (Signal.get (Client_router.request router)) in
+  let flags () =
+    Printf.printf
+      "back=%b fwd=%b path=%s\n"
+      (Client_router.can_go_back router)
+      (Client_router.can_go_forward router)
+      (path ())
+  in
+  router |> Client_router.navigate Ax_types.Method.Get "/b";
+  router |> Client_router.navigate Ax_types.Method.Get "/c";
+  router |> Client_router.replace Ax_types.Method.Get "/d";
+  flags ();
+  Client_router.back router;
+  flags ();
+  Client_router.forward router;
+  flags ();
+  [%expect
+    {|
+    back=true fwd=false path=/d
+    back=true fwd=true path=/b
+    back=true fwd=false path=/d
+    |}]
+;;
+
 let%expect_test "client_router can_go_*_signal track history reactively" =
   let tbl =
     Ax_ui.routes
