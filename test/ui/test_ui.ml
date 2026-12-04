@@ -996,6 +996,29 @@ let%expect_test "signal scan accumulates across source updates" =
     |}]
 ;;
 
+let%expect_test "signal filter_map holds last value on None" =
+  let src = Signal.make 0 in
+  let valid = Signal.filter_map (fun n -> if n > 0 then Some n else None) (-1) src in
+  let show tag = Printf.printf "%s: valid=%d\n" tag (Signal.get valid) in
+  show "init";
+  Signal.set src 5;
+  show "five";
+  Signal.set src (-3);
+  show "neg";
+  Signal.set src 0;
+  show "zero";
+  Signal.set src 7;
+  show "seven";
+  [%expect
+    {|
+    init: valid=-1
+    five: valid=5
+    neg: valid=5
+    zero: valid=5
+    seven: valid=7
+    |}]
+;;
+
 let%expect_test "ax_ui set_attr and remove_attr facade" =
   let node =
     Ax_ui.el "div" []

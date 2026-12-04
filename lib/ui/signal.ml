@@ -58,5 +58,16 @@ let scan step init src =
   dst
 ;;
 
+let filter_map f init src =
+  let dst = make init in
+  let notify () =
+    match f (get src) with
+    | Some v -> set dst v
+    | None -> ()
+  in
+  src.listeners <- src.listeners @ [ notify ];
+  dst
+;;
+
 let subscribe f s = s.listeners <- s.listeners @ [ (fun () -> f (get s)) ]
 let dispatch step state msg = update (fun m -> step m msg) state

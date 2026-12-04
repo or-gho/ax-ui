@@ -115,6 +115,22 @@ val distinct : ('a -> 'a -> bool) -> 'a t -> 'a t
     suppress). *)
 val scan : ('acc -> 'a -> 'acc) -> 'acc -> 'a t -> 'acc t
 
+(** [filter_map f init src] creates a derived signal seeded with
+    [init]: on every change of [src], [f (get src)] is evaluated and
+    [Some v] publishes [v] while [None] leaves the current value
+    unchanged. This is [map] with a hold/skip channel — e.g. only
+    updating a model when parsing or validation succeeds, without
+    threading an accumulator like [scan].
+
+    Postcondition: [get (filter_map f init src) = init] until the
+    first [Some _] result; thereafter it always equals the [v] of the
+    most recent notification for which [f] returned [Some v]. Unlike
+    [scan], [f] sees only the source value — no accumulated state.
+
+    Note: like [map], the result is a regular signal — treat it as
+    read-only. *)
+val filter_map : ('a -> 'b option) -> 'b -> 'a t -> 'b t
+
 (** [subscribe f s] attaches [f] to [s] so that it is invoked with the
     new value whenever [s] changes via [set] or [update]. [f] is NOT
     invoked at subscription time — only on subsequent changes.
