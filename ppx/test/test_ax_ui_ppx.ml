@@ -60,3 +60,32 @@ let%expect_test "ax_query all-required record" =
   print_endline (Single.of_query_pairs [ "path", "/a" ]).Single.path;
   [%expect {| /a |}]
 ;;
+
+module type Query_sig = sig
+  type filters =
+    { q : string
+    ; page : string option
+    }
+  [@@deriving ax_query]
+end
+
+module Sig_impl : Query_sig = struct
+  type filters =
+    { q : string
+    ; page : string option
+    }
+  [@@deriving ax_query]
+end
+
+let show_sig_filters { Sig_impl.q; page } =
+  let opt = function
+    | Some s -> "Some " ^ s
+    | None -> "None"
+  in
+  Printf.sprintf "q=%s page=%s" q (opt page)
+;;
+
+let%expect_test "ax_query signature context emits of_query_pairs" =
+  print_endline (show_sig_filters (Sig_impl.of_query_pairs [ "q", "sig"; "page", "3" ]));
+  [%expect {| q=sig page=Some 3 |}]
+;;
