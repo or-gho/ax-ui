@@ -51,6 +51,12 @@ let tag node =
 
 let is_el node = Option.is_some (tag node)
 
+let text_of node =
+  match node with
+  | Ax_html.Text s -> Some s
+  | Ax_html.El _ -> None
+;;
+
 let with_style s node =
   List.fold_left (fun n (name, v) -> Ax_html.attr name v n) node (Ax_style.attrs s)
 ;;

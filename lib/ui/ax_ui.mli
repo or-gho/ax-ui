@@ -266,6 +266,14 @@ val tag : node -> string option
     construction. *)
 val is_el : node -> bool
 
+(** [text_of node] returns the string payload of a [Text] node, or
+    [None] for [El] — the text-payload counterpart of [tag] (which
+    returns [Some] only for [El]).
+
+    Postcondition: [text_of (text s) = Some s] and
+    [text_of (el t a cs) = None]. *)
+val text_of : node -> string option
+
 (** [with_style style node] attaches the [Ax_style] payload [style] to
     element [node] as its corresponding attribute(s) — [class] and/or
     [style] per [Ax_style.attrs] — preserving attribute application

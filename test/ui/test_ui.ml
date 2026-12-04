@@ -126,6 +126,24 @@ el_attr: tag=Some span is_el=true
 |}]
 ;;
 
+let%expect_test "text_of returns payload for Text, None for El" =
+  let show name n =
+    Printf.printf
+      "%s: text_of=%s\n"
+      name
+      (match Ax_ui.text_of n with
+       | Some s -> "Some " ^ s
+       | None -> "None")
+  in
+  show "text" (Ax_ui.text "hello");
+  show "el" (Ax_ui.el "div" [ Ax_ui.text "inner" ]);
+  [%expect
+    {|
+    text: text_of=Some hello
+    el: text_of=None
+    |}]
+;;
+
 let%expect_test "is_el usable inside map for conditional transform" =
   let tree = Ax_ui.el "ul" [ Ax_ui.el "li" [ Ax_ui.text "a" ]; Ax_ui.text "orphan" ] in
   let mark_els =
