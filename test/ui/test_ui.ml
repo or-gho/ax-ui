@@ -1688,3 +1688,118 @@ let%expect_test "ax_ui set_attr and remove_attr facade" =
   print_endline (Ax_ui.render node);
   [%expect {| <div id="b"></div> |}]
 ;;
+
+let%expect_test "mvu dispatch drains re-entrant commands FIFO" =
+  let update msg (sum, seen) =
+    match msg with
+    | `Inc n ->
+      ( (sum + n, seen @ [ "inc" ^ string_of_int n ])
+      , [ `Work ("a" ^ string_of_int n); `Work ("b" ^ string_of_int n) ] )
+    | `Tag s -> (sum, seen @ [ "tag:" ^ s ]), []
+  in
+  let exec (`Work n) emit =
+    Printf.printf "exec-%s\n" n;
+    emit (`Tag ("from" ^ n))
+  in
+  let t = Ax_ui.Mvu.create ~init:(fun () -> (0, []), [ `Work "init" ]) ~update ~exec in
+  let show tag =
+    let sum, seen = Ax_ui.Mvu.state t in
+    Printf.printf "%s: sum=%d seen=[%s]\n" tag sum (String.concat "," seen)
+  in
+  show "create";
+  Ax_ui.Mvu.dispatch t (`Inc 1);
+  show "inc1";
+  Ax_ui.Mvu.dispatch t (`Inc 2);
+  show "inc2";
+  [%expect
+    {|
+    exec-init
+    create: sum=0 seen=[tag:frominit]
+    exec-a1
+    exec-b1
+    inc1: sum=1 seen=[tag:frominit,inc1,tag:froma1,tag:fromb1]
+    exec-a2
+    exec-b2
+    inc2: sum=3 seen=[tag:frominit,inc1,tag:froma1,tag:fromb1,inc2,tag:froma2,tag:fromb2]
+    |}]
+;;
+
+let%expect_test "mvu model signal notifies subscribers on dispatch" =
+  let fired = ref [] in
+  let t =
+    Ax_ui.Mvu.create
+      ~init:(fun () -> 0, [])
+      ~update:(fun msg m -> m + msg, [])
+      ~exec:(fun _ _ -> ())
+  in
+  Signal.subscribe (fun v -> fired := v :: !fired) (Ax_ui.Mvu.model t);
+  let model_sig = Ax_ui.Mvu.model t in
+  Printf.printf "shared=%b\n" (model_sig == Ax_ui.Mvu.model t);
+  Ax_ui.Mvu.dispatch t 5;
+  Printf.printf "state=%d fired=%d\n" (Ax_ui.Mvu.state t) (List.length !fired);
+  [%expect
+    {|
+    shared=true
+    state=5 fired=1
+    |}]
+;;
+
+let%expect_test "qcheck: mvu dispatch matches pure FIFO simulation" =
+  let update sum n = if n <= 0 then sum + n, [] else sum + n, [ n - 1; n - 2 ] in
+  let exec k emit = emit k in
+  let simulate msgs =
+    let q = Queue.create () in
+    List.iter (fun m -> Queue.add m q) msgs;
+    let sum = ref 0 in
+    while not (Queue.is_empty q) do
+      let n = Queue.pop q in
+      let sum', cmds = update !sum n in
+      sum := sum';
+      List.iter (fun c -> Queue.add c q) cmds
+    done;
+    !sum
+  in
+  let test =
+    QCheck.Test.make
+      ~name:"mvu_fifo_simulation"
+      (QCheck.list (QCheck.int_bound 5))
+      (fun msgs ->
+         let t =
+           Ax_ui.Mvu.create
+             ~init:(fun () -> 0, [])
+             ~update:(fun msg model -> update model msg)
+             ~exec
+         in
+         List.iter (Ax_ui.Mvu.dispatch t) msgs;
+         Ax_ui.Mvu.state t = simulate msgs)
+  in
+  QCheck.Test.check_exn test;
+  print_endline "qcheck ok";
+  [%expect
+    {|
+qcheck ok
+|}]
+;;
+
+let%expect_test "qcheck: mvu state equals pure update fold" =
+  let test =
+    QCheck.Test.make
+      ~name:"mvu_pure_fold"
+      (QCheck.list (QCheck.int_bound 100))
+      (fun msgs ->
+         let t =
+           Ax_ui.Mvu.create
+             ~init:(fun () -> 0, [])
+             ~update:(fun n acc -> acc + n, [])
+             ~exec:(fun _ _ -> ())
+         in
+         List.iter (Ax_ui.Mvu.dispatch t) msgs;
+         Ax_ui.Mvu.state t = List.fold_left (fun a n -> a + n) 0 msgs)
+  in
+  QCheck.Test.check_exn test;
+  print_endline "qcheck ok";
+  [%expect
+    {|
+qcheck ok
+|}]
+;;

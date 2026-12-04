@@ -26,11 +26,56 @@ val create : unit -> doc
     [mounted_html]. [target] must be non-blank and must resolve to an
     element in the current document.
 
+    Focus preservation: when [document.activeElement] is inside the
+    target before the swap, the adapter captures the active element's
+    [data-focus-key] (falling back to its [id]), its
+    [selectionStart]/[selectionEnd] when it is an [<input>] or
+    [<textarea>], and the container's [scrollTop]; after the new
+    children are inserted it refocuses the matching element (located
+    via a [data-focus-key=...]/[id=...] attribute selector),
+    restores the selection range, and restores [scrollTop]. When
+    focus is outside the target, or the active element carries
+    neither attribute, nothing is captured or restored.
+
     Precondition: [String.trim target <> ""] and
     [Document.querySelector target] returns an element.
     Postcondition: [mounted_html target (mount target node doc)]
     reflects the serialized tree. *)
 val mount : string -> Ax_html.node -> doc -> doc
+
+(** An event listener registered by [on_data_action]; pass to
+    [unlisten] to detach it. Abstract. *)
+type listener
+
+(** [on_data_action ?event_name ~root ~attr f] attaches a delegated
+    event listener for [event_name] (default ["click"]) on [root].
+    When an event bubbles to [root], the handler walks from
+    [event.target] up through [parentElement] — stopping at [root]
+    inclusive — and invokes [f value event] on the first ancestor
+    (or [root] itself) carrying the normalized data attribute, where
+    [value] is that attribute's string value.
+
+    [attr] names the hook: a leading [data-] is optional, so
+    ["pos"] and ["data-pos"] both match the [data-pos] attribute;
+    any other bare name [n] matches [data-n]. Matching is
+    nearest-first, so nested hooks resolve to the innermost carrier.
+    Events whose target chain never reaches a carrier — or never
+    passes through [root] — are ignored.
+
+    Precondition: [String.trim attr <> ""].
+    Postcondition: the returned [listener] is live until [unlisten]
+    is called on it. *)
+val on_data_action
+  :  ?event_name:string
+  -> root:Js_of_ocaml.Dom_html.element Js_of_ocaml.Js.t
+  -> attr:string
+  -> (string -> Js_of_ocaml.Dom_html.event Js_of_ocaml.Js.t -> unit)
+  -> listener
+
+(** [unlisten l] detaches a listener returned by [on_data_action].
+    Removing an already-removed or stale listener is a harmless
+    no-op (the DOM ignores unknown listener ids). *)
+val unlisten : listener -> unit
 
 (** [unmount target doc] clears the children of the element at
     [target] and drops its registry entry. Unmounting an unmounted

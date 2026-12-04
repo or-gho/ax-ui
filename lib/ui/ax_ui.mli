@@ -12,6 +12,10 @@ type t = private string
     package version declared in [dune-project]. *)
 val version : string
 
+(** Elm-style Model-View-Update runtime over [Signal.t], re-exported
+    from [Ax_ui_mvu] — see that module for the full contract. *)
+module Mvu : module type of Ax_ui_mvu
+
 (** [create s] builds a UI value from [s], trimmed of surrounding
     whitespace. [s] is a trusted internal label, not untrusted client
     input; the precondition is enforced by assertion, not validation.
