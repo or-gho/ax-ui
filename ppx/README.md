@@ -28,6 +28,52 @@ checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
   OCaml** — plain function calls and data — never `##`/`##.`/`new%js`
   syntax (that stays quarantined inside `lib/dom_js`).
 
+## Opam packaging (`ax-ui-ppx`)
+
+The ppx ships as its own opam package, `ax-ui-ppx`, separate from
+`ax-ui` — opam package names cannot contain dots, so it is not
+`ax-ui.ppx`:
+
+- `dune-project` declares `(package (name ax-ui-ppx) ...)` with
+  `(depends (ocaml (>= 5.5)) (dune (>= 3.17)) (ppxlib (>= 0.39)))`;
+  `generate_opam_files true` emits `ax-ui-ppx.opam` next to
+  `ax-ui.opam` (do not hand-edit it).
+- `ppx/dune` attaches the library via `(public_name ax-ui-ppx)` on the
+  existing `(kind ppx_deriver)` stanza — dune derives the package
+  membership from the first component of the public name.
+- Install layout: `dune build @install` places the artifacts in
+  `_build/install/default/lib/ax-ui-ppx/` (`ax_ui_ppx.cma/.cmxa/.cmxs`,
+  `.cmi/.cmt/.cmti`, `.mli`, `.ml`) plus a generated `META` with
+  `library_kind = "ppx_deriver"` and
+  `ppxopt(-ppx_driver,-custom_ppx) = "ppx_deriving,package:ax-ui-ppx"`.
+  The `ppx/test` library has no `public_name`, so test-only code is
+  never installed.
+
+Downstream consumers depend on **both** packages but link only `ax-ui`:
+
+```lisp
+;; consumer dune-project
+(package
+ (name my-app)
+ (depends (ax-ui (= "<version>")) (ax-ui-ppx (= "<version>"))))
+```
+
+```lisp
+;; consumer dune
+(executable
+ (name main)
+ (libraries ax-ui)      ;; generated code calls Ax_ui.* / Ax_html.*
+ (pps ax-ui-ppx))       ;; enables [%ax.el] / [%ax.text] / [%ax.attr]
+```
+
+The boundary stays one-directional: `ax-ui`, `ax-ui.html`,
+`ax-ui.style`, and `ax-ui.dom` must never depend on `ax-ui-ppx` (or on
+`ppxlib`), and `ax-ui-ppx` must never depend on any `ax-ui*` library —
+expansions reference `Ax_ui.*` names resolved in the *consumer's*
+context, so the opam dependency on `ax-ui` would be circular at the
+build level and is intentionally absent. The only in-repo link to
+`ax_ui_ppx` is `ppx/test`, which is not installed.
+
 ## Stage 1 — `[@@ ... ]` type-level attributes
 
 Goal: derive idiomatic OCaml types/helpers from type declarations.
