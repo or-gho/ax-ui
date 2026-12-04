@@ -190,6 +190,15 @@ let rec find_all p node =
 
 let count p node = fold (fun acc n -> if p n then acc + 1 else acc) 0 node
 
+let rec find_map f node =
+  match f node with
+  | Some v -> Some v
+  | None ->
+    (match node with
+     | Ax_html.Text _ -> None
+     | Ax_html.El (_, _, children) -> List.find_map (find_map f) children)
+;;
+
 let inner_text node =
   node
   |> fold

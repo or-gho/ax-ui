@@ -231,6 +231,18 @@ val find_all : (node -> bool) -> node -> node list
     and [count p node >= 0] always. *)
 val count : (node -> bool) -> node -> int
 
+(** [find_map f node] applies [f] to each node in pre-order and returns
+    the value of the first application yielding [Some v], or [None] if
+    every application yields [None] — the mapped-value analogue of
+    [find], mirroring [List.find_map]. [f] is invoked on a node before
+    its children, so the first [Some] in pre-order wins; siblings are
+    searched left to right.
+
+    Postcondition: [find_map f node = Some v] implies [f n = Some v]
+    for the first node [n] in pre-order with [f n <> None]; [None]
+    means [f] returned [None] for every node. *)
+val find_map : (node -> 'a option) -> node -> 'a option
+
 (** [attrs node] returns the attribute list of [node]: [([])] for
     [Text], and the stored [(name, value)] pairs in application order
     for [El].

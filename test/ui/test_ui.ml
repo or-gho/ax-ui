@@ -448,6 +448,47 @@ let%expect_test "count tallies nodes satisfying a predicate" =
     |}]
 ;;
 
+let%expect_test "find_map returns the first mapped value in pre-order" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el
+          "section"
+          [ Ax_ui.el "span" [ Ax_ui.text "b" ]; Ax_ui.el "span" [ Ax_ui.text "c" ] ]
+      ; Ax_ui.el "p" [ Ax_ui.text "d" ]
+      ]
+  in
+  let show label v =
+    Printf.printf
+      "%s=%s\n"
+      label
+      (match v with
+       | Some s -> s
+       | None -> "-")
+  in
+  show
+    "first_p_or_span"
+    (Ax_ui.find_map
+       (fun n ->
+          match Ax_ui.tag n with
+          | Some t when t = "p" || t = "span" -> Some t
+          | _ -> None)
+       tree);
+  show "first_text" (Ax_ui.find_map Ax_ui.text_of tree);
+  show "first_el_text" (Ax_ui.find_map (fun n -> Some (Ax_ui.render n)) tree);
+  show "none" (Ax_ui.find_map (fun _ -> None) tree);
+  show "lone" (Ax_ui.find_map Ax_ui.text_of (Ax_ui.text "x"));
+  [%expect
+    {|
+    first_p_or_span=p
+    first_text=a
+    first_el_text=<div><p>a</p><section><span>b</span><span>c</span></section><p>d</p></div>
+    none=-
+    lone=x
+    |}]
+;;
+
 let%expect_test "map_deep transforms every element bottom-up" =
   let tree =
     Ax_ui.el
