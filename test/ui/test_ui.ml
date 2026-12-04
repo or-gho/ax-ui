@@ -464,6 +464,15 @@ let%expect_test "ax_ui with_style attaches class and style attrs" =
   [%expect {|<div class="card wide" style="color: red">hi</div>|}]
 ;;
 
+let%expect_test "ax_ui with_style Both emits class then style attrs" =
+  let both =
+    Ax_style.combine (Ax_style.class_ "card") (Ax_style.style [ "color", "red" ])
+  in
+  let node = Ax_ui.el "div" [ Ax_ui.text "hi" ] |> Ax_ui.with_style both in
+  print_endline (Ax_ui.render node);
+  [%expect {| <div class="card" style="color: red">hi</div> |}]
+;;
+
 let%expect_test "render_styled_page wraps style element and node" =
   let s = Ax_style.style [ "color", "red" ] in
   let node =

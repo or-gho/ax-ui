@@ -179,13 +179,13 @@ val tag : node -> string option
 val is_el : node -> bool
 
 (** [with_style style node] attaches the [Ax_style] payload [style] to
-    element [node] as its corresponding attribute ([class] or [style]),
-    preserving attribute application order. Equivalent to
-    [Ax_html.attr (Ax_style.attr_name style) (Ax_style.value style)
-    node]; [node] must be an element (not [Text]).
+    element [node] as its corresponding attribute(s) — [class] and/or
+    [style] per [Ax_style.attrs] — preserving attribute application
+    order (class first, then style for [Ax_style.Both] payloads).
+    [node] must be an element (not [Text]).
 
     Postcondition: [attrs (with_style s node) = attrs node @
-    [ (Ax_style.attr_name s, Ax_style.value s) ]. *)
+    Ax_style.attrs s]. *)
 val with_style : Ax_style.t -> node -> node
 
 (** [render_styled_page ?status ~styles node] renders [node] as an

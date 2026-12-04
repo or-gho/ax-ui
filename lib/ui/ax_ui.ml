@@ -48,7 +48,10 @@ let tag node =
 ;;
 
 let is_el node = Option.is_some (tag node)
-let with_style s node = Ax_html.attr (Ax_style.attr_name s) (Ax_style.value s) node
+
+let with_style s node =
+  List.fold_left (fun n (name, v) -> Ax_html.attr name v n) node (Ax_style.attrs s)
+;;
 
 let render_styled_page ?(status = Ax_types.Status.ok) ~styles node =
   let css = Ax_style.stylesheet styles in
