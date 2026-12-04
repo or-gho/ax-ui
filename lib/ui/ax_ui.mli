@@ -98,6 +98,18 @@ val children : node -> node list
     and exactly as many children. *)
 val map : (node -> node) -> node -> node
 
+(** [map_deep f node] applies [f] to every node in the tree,
+    bottom-up: children are transformed first, the element is rebuilt
+    with its tag and attributes preserved, and [f] is then applied to
+    the rebuilt node itself (post-order). Unlike [map] — which is
+    shallow and never applies [f] to [node] itself — [map_deep]
+    reaches every descendant and the root.
+
+    Postcondition: [map_deep f node] equals folding the rebuild-and-[f]
+    step over the tree in post-order; every node's tag and attributes
+    are preserved unless [f] changes them. *)
+val map_deep : (node -> node) -> node -> node
+
 (** [iter f node] applies [f] to [node] and every descendant in
     pre-order (parent before children, left to right), then returns
     [()]. Deep traversal; unlike [map] it does not rebuild the tree.

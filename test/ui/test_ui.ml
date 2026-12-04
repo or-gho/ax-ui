@@ -264,6 +264,21 @@ let%expect_test "find_all returns all matches in pre-order" =
     |}]
 ;;
 
+let%expect_test "map_deep transforms every element bottom-up" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el "section" [ Ax_ui.el "span" [ Ax_ui.text "b" ] ]
+      ]
+    |> Ax_ui.attr "id" "root"
+  in
+  let mark n = if Ax_ui.is_el n then Ax_ui.attr "data-m" "1" n else n in
+  print_endline (Ax_ui.render (Ax_ui.map_deep mark tree));
+  [%expect
+    {| <div id="root" data-m="1"><p data-m="1">a</p><section data-m="1"><span data-m="1">b</span></section></div> |}]
+;;
+
 let%expect_test "attrs reads back attribute list in order" =
   let show name n =
     Printf.printf

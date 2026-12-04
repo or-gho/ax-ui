@@ -65,6 +65,19 @@ let render_styled_page ?(status = Ax_types.Status.ok) ~styles node =
   Ax_html.to_response ~status page
 ;;
 
+let rec map_deep f node =
+  let node =
+    match node with
+    | Ax_html.Text _ -> node
+    | Ax_html.El (tag, attrs, children) ->
+      List.fold_left
+        (fun n (name, value) -> Ax_html.attr name value n)
+        (Ax_html.el tag (List.map (map_deep f) children))
+        attrs
+  in
+  f node
+;;
+
 let rec iter f node =
   f node;
   match node with
