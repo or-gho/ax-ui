@@ -1,0 +1,8 @@
+{
+  "name": "ax-ui-dom-js-tests",
+  "private": true,
+  "description": "jsdom runtime harness for ax-ui-dom-js (Ax_dom_js) tests",
+  "dependencies": {
+    "jsdom": "31.0.1"
+  }
+}

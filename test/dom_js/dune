@@ -1,0 +1,25 @@
+(executable
+ (name test_dom_js)
+ (modes js)
+ (libraries ax_dom_js ax-ui.html js_of_ocaml)
+ (preprocess
+  (pps js_of_ocaml-ppx)))
+
+;; Runs the js_of_ocaml bundle under node + jsdom. run.js exits 0 with
+;; a SKIP notice when jsdom is not installed (`npm install` here), so
+;; native `dune runtest` stays green on machines without node deps.
+
+(rule
+ (deps test_dom_js.bc.js)
+ (targets test_dom_js.runtest)
+ (action
+  ;; %{project_root} is the build root (_build/default); ../.. reaches
+  ;; the source tree where run.js and node_modules live. The marker
+  ;; file is only touched when node exits 0, so test failures fail
+  ;; the rule.
+  (system
+   "node %{project_root}/../../test/dom_js/run.js %{deps} && touch test_dom_js.runtest")))
+
+(alias
+ (name runtest)
+ (deps test_dom_js.runtest))
