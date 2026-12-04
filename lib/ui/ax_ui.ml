@@ -172,6 +172,18 @@ let rec find_all p node =
   | Ax_html.El (_, _, children) -> self @ List.concat_map (find_all p) children
 ;;
 
+let inner_text node =
+  node
+  |> fold
+       (fun acc n ->
+          match text_of n with
+          | Some s -> s :: acc
+          | None -> acc)
+       []
+  |> List.rev
+  |> String.concat ""
+;;
+
 let attrs node =
   match node with
   | Ax_html.Text _ -> []

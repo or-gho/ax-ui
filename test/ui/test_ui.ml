@@ -144,6 +144,27 @@ let%expect_test "text_of returns payload for Text, None for El" =
     |}]
 ;;
 
+let%expect_test "inner_text concatenates text payloads in document order" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "hello" ]
+      ; Ax_ui.text " "
+      ; Ax_ui.el "span" [ Ax_ui.text "wor"; Ax_ui.text "ld" ]
+      ; Ax_ui.el "br" []
+      ]
+  in
+  Printf.printf "tree=[%s]\n" (Ax_ui.inner_text tree);
+  Printf.printf "bare=[%s]\n" (Ax_ui.inner_text (Ax_ui.text "solo"));
+  Printf.printf "empty=[%s]\n" (Ax_ui.inner_text (Ax_ui.el "div" []));
+  [%expect
+    {|
+    tree=[hello world]
+    bare=[solo]
+    empty=[]
+    |}]
+;;
+
 let%expect_test "is_el usable inside map for conditional transform" =
   let tree = Ax_ui.el "ul" [ Ax_ui.el "li" [ Ax_ui.text "a" ]; Ax_ui.text "orphan" ] in
   let mark_els =

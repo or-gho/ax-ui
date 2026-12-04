@@ -274,6 +274,17 @@ val is_el : node -> bool
     [text_of (el t a cs) = None]. *)
 val text_of : node -> string option
 
+(** [inner_text node] returns the concatenation of every [Text]
+    payload in [node]'s tree, in document order (pre-order, left to
+    right) — the DOM [textContent]-style projection, without markup or
+    escaping. [El] tags and attributes contribute nothing.
+
+    Postcondition: [inner_text node] equals [String.concat "" ss]
+    where [ss] is the list of text payloads encountered by the
+    pre-order traversal of [node]; in particular
+    [inner_text (text s) = s] and [inner_text (el t a []) = ""]. *)
+val inner_text : node -> string
+
 (** [with_style style node] attaches the [Ax_style] payload [style] to
     element [node] as its corresponding attribute(s) — [class] and/or
     [style] per [Ax_style.attrs] — preserving attribute application
