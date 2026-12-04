@@ -97,6 +97,13 @@ let rec find p node =
     | Ax_html.El (_, _, children) -> List.find_map (find p) children)
 ;;
 
+let rec find_all p node =
+  let self = if p node then [ node ] else [] in
+  match node with
+  | Ax_html.Text _ -> self
+  | Ax_html.El (_, _, children) -> self @ List.concat_map (find_all p) children
+;;
+
 let attrs node =
   match node with
   | Ax_html.Text _ -> []

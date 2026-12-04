@@ -130,6 +130,17 @@ val exists : (node -> bool) -> node -> bool
     node satisfies [p]. *)
 val find : (node -> bool) -> node -> node option
 
+(** [find_all p node] returns every node in the tree satisfying [p],
+    in pre-order (parent before children, left to right) — the
+    multi-match analogue of [find]. Unlike [find] it does not stop at
+    the first match, so matches inside a matched node's subtree are
+    also included.
+
+    Postcondition: [find_all p node] equals the list of nodes [n] in
+    the pre-order traversal of [node] for which [p n] holds, in that
+    same order. The empty list means no node satisfies [p]. *)
+val find_all : (node -> bool) -> node -> node list
+
 (** [attrs node] returns the attribute list of [node]: [([])] for
     [Text], and the stored [(name, value)] pairs in application order
     for [El].

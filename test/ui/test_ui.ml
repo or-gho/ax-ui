@@ -226,6 +226,44 @@ none
 |}]
 ;;
 
+let%expect_test "find_all returns all matches in pre-order" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el
+          "section"
+          [ Ax_ui.el "span" [ Ax_ui.text "b" ]; Ax_ui.el "span" [ Ax_ui.text "c" ] ]
+      ; Ax_ui.el "p" [ Ax_ui.text "d" ]
+      ]
+  in
+  let show tag =
+    let matches = Ax_ui.find_all (fun n -> Ax_ui.tag n = Some tag) tree in
+    Printf.printf "%s=%d:" tag (List.length matches);
+    List.iter (fun n -> Printf.printf " %s" (Ax_ui.render n)) matches;
+    print_newline ()
+  in
+  show "p";
+  show "span";
+  show "table";
+  let container_or_leaf n =
+    match Ax_ui.tag n with
+    | Some "section" | Some "span" -> true
+    | _ -> false
+  in
+  let nested = Ax_ui.find_all container_or_leaf tree in
+  Printf.printf "nested=%d:" (List.length nested);
+  List.iter (fun n -> Printf.printf " %s" (Ax_ui.render n)) nested;
+  print_newline ();
+  [%expect
+    {|
+    p=2: <p>a</p> <p>d</p>
+    span=2: <span>b</span> <span>c</span>
+    table=0:
+    nested=3: <section><span>b</span><span>c</span></section> <span>b</span> <span>c</span>
+    |}]
+;;
+
 let%expect_test "attrs reads back attribute list in order" =
   let show name n =
     Printf.printf
