@@ -161,6 +161,95 @@ let restore_focus container saved =
   container##.scrollTop := Js.number_of_float saved.scroll_top
 ;;
 
+let resolve_element selector =
+  let found = Dom_html.document##querySelector (Js.string selector) in
+  Js.Opt.get found (fun () -> invalid_arg ("selector not found: " ^ selector))
+;;
+
+let child_nodes_of container =
+  let nl = container##.childNodes in
+  let rec collect i acc =
+    if i >= nl##.length
+    then List.rev acc
+    else (
+      match Js.Opt.to_option (nl##item i) with
+      | Some n -> collect (i + 1) (n :: acc)
+      | None -> collect (i + 1) acc)
+  in
+  collect 0 []
+;;
+
+let keyed_index dname children =
+  List.fold_left
+    (fun acc n ->
+       match Js.Opt.to_option (Dom.CoerceTo.element n) with
+       | Some el ->
+         (match Js.Opt.to_option (el##getAttribute (Js.string dname)) with
+          | Some v ->
+            let k = Js.to_string v in
+            if List.mem_assoc k acc then acc else (k, el) :: acc
+          | None -> acc)
+       | None -> acc)
+    []
+    children
+;;
+
+let sync_attrs el attrs =
+  let names = el##getAttributeNames in
+  for i = 0 to names##.length - 1 do
+    match Js.Optdef.to_option (Js.array_get names i) with
+    | Some js ->
+      let n = Js.to_string js in
+      if not (List.exists (fun (k, _) -> k = n) attrs)
+      then el##removeAttribute (Js.string n)
+    | None -> ()
+  done;
+  List.iter (fun (n, v) -> el##setAttribute (Js.string n) (Js.string v)) attrs
+;;
+
+let render_keyed dname key node =
+  match node with
+  | Ax_html.El _ -> Ax_html.set_attr dname key node
+  | Ax_html.Text _ -> node
+;;
+
+let patch_keyed ?(preserve_focus = true) ~selector ~attr items =
+  assert (String.trim selector <> "" && String.trim attr <> "");
+  let dname = data_attr_name attr in
+  let container = resolve_element selector in
+  let saved = if preserve_focus then capture_focus container else None in
+  let old_children = child_nodes_of container in
+  let keyed = keyed_index dname old_children in
+  let consumed = ref [] in
+  let desired =
+    List.map
+      (fun (key, node) ->
+         let node' = render_keyed dname key node in
+         match node' with
+         | Ax_html.El (tag, attrs, children) ->
+           (match List.assoc_opt key keyed with
+            | Some oe
+              when String.lowercase_ascii tag
+                   = String.lowercase_ascii (Js.to_string oe##.tagName) ->
+              sync_attrs oe attrs;
+              Dom.replaceChildren oe (List.map node_to_child children);
+              consumed := (oe :> Dom.node Js.t) :: !consumed;
+              Dom.node oe
+            | _ -> node_to_child node')
+         | Ax_html.Text _ -> node_to_child node')
+      items
+  in
+  Dom.append container desired;
+  List.iter
+    (fun n ->
+       if not (List.exists (fun c -> Js.strict_equals n c) !consumed)
+       then Dom.removeChild container n)
+    old_children;
+  match saved with
+  | Some s -> restore_focus container s
+  | None -> ()
+;;
+
 let find_entry target doc = List.find_opt (fun e -> e.target = target) doc.entries
 
 let mount target node doc =

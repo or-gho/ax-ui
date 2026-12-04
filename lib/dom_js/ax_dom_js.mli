@@ -77,6 +77,53 @@ val on_data_action
     no-op (the DOM ignores unknown listener ids). *)
 val unlisten : listener -> unit
 
+(** [patch_keyed ?preserve_focus ~selector ~attr items] reconciles the
+    direct children of the element matching [selector] to [items] — an
+    ordered [(key, node)] list — patching in place instead of
+    remounting the whole container. Each item's node is rendered with
+    the normalized data attribute set to its key (a bare ["key"] or
+    ["data-key"] [attr] argument both resolve to [data-key], exactly
+    as in [on_data_action]); [Text] nodes cannot carry attributes and
+    are rendered as-is, so they are never matched for reuse on
+    subsequent patches.
+
+    Existing direct-child elements carrying the attribute are matched
+    by key value: when the new node is an [El] whose tag equals the
+    existing element's tag (ASCII case-insensitive), the element is
+    morphed in place — its attributes are synced to the new node's
+    attribute set (stale names removed, new/changed values set) and
+    its children are replaced wholesale with the rendered children —
+    preserving element identity, event listeners, and state such as
+    canvas or media playback. Any other item (new key, tag mismatch,
+    or non-element old child) is rendered fresh. Duplicate keys reuse
+    the first match; later duplicates render fresh.
+
+    After patching, the container's direct children are exactly the
+    rendered items, in order — every old child not consumed by a
+    same-tag morph is removed, including attribute-less children and
+    text nodes. Keep static siblings inside a nested child container
+    rather than as direct children of the patched element.
+
+    Focus preservation: when [preserve_focus] (default [true]) is set,
+    the same capture/restore as [mount] applies — if
+    [document.activeElement] is inside the container, its
+    [data-focus-key]/[id] selector, input selection range, and the
+    container's [scrollTop] are captured before patching and restored
+    after. Because matched elements are morphed rather than replaced,
+    focus inside a reused element typically survives without needing
+    the restore path at all.
+
+    Precondition: [String.trim selector <> ""], [String.trim attr <>
+    ""], and [Document.querySelector selector] returns an element.
+    Postcondition: the container's direct children correspond to
+    [items] in order, each keyed element carrying [attr]=[key]. *)
+val patch_keyed
+  :  ?preserve_focus:bool
+  -> selector:string
+  -> attr:string
+  -> (string * Ax_html.node) list
+  -> unit
+
 (** [unmount target doc] clears the children of the element at
     [target] and drops its registry entry. Unmounting an unmounted
     target is a no-op. [target] must be non-blank.
