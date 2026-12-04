@@ -188,6 +188,8 @@ let rec find_all p node =
   | Ax_html.El (_, _, children) -> self @ List.concat_map (find_all p) children
 ;;
 
+let count p node = fold (fun acc n -> if p n then acc + 1 else acc) 0 node
+
 let inner_text node =
   node
   |> fold

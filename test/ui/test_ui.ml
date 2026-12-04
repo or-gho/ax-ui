@@ -417,6 +417,37 @@ let%expect_test "find_all returns all matches in pre-order" =
     |}]
 ;;
 
+let%expect_test "count tallies nodes satisfying a predicate" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el
+          "section"
+          [ Ax_ui.el "span" [ Ax_ui.text "b" ]; Ax_ui.el "span" [ Ax_ui.text "c" ] ]
+      ; Ax_ui.el "p" [ Ax_ui.text "d" ]
+      ]
+  in
+  let has_tag tag n = Ax_ui.tag n = Some tag in
+  Printf.printf
+    "p=%d span=%d table=%d\n"
+    (Ax_ui.count (has_tag "p") tree)
+    (Ax_ui.count (has_tag "span") tree)
+    (Ax_ui.count (has_tag "table") tree);
+  Printf.printf
+    "text=%d el=%d any=%d\n"
+    (Ax_ui.count (fun n -> Ax_ui.text_of n <> None) tree)
+    (Ax_ui.count Ax_ui.is_el tree)
+    (Ax_ui.count (fun _ -> true) tree);
+  Printf.printf "lone=%d\n" (Ax_ui.count (fun _ -> true) (Ax_ui.text "x"));
+  [%expect
+    {|
+    p=2 span=2 table=0
+    text=4 el=6 any=10
+    lone=1
+    |}]
+;;
+
 let%expect_test "map_deep transforms every element bottom-up" =
   let tree =
     Ax_ui.el

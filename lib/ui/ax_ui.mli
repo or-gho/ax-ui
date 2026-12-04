@@ -221,6 +221,16 @@ val find : (node -> bool) -> node -> node option
     same order. The empty list means no node satisfies [p]. *)
 val find_all : (node -> bool) -> node -> node list
 
+(** [count p node] returns the number of nodes in [node]'s tree
+    satisfying [p] — the scalar analogue of [find_all]'s length, and
+    the counting counterpart of [exists]. Counts every node in the
+    pre-order traversal, including matches nested inside other
+    matches' subtrees.
+
+    Postcondition: [count p node = List.length (find_all p node)]
+    and [count p node >= 0] always. *)
+val count : (node -> bool) -> node -> int
+
 (** [attrs node] returns the attribute list of [node]: [([])] for
     [Text], and the stored [(name, value)] pairs in application order
     for [El].
