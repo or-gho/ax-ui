@@ -50,6 +50,21 @@ val update : ('a -> 'a) -> 'a t -> unit
     until the next source change. Treat derived signals as read-only. *)
 val map : ('a -> 'b) -> 'a t -> 'b t
 
+(** [map2 f s1 s2] creates a derived signal holding
+    [f (get s1) (get s2)], recomputed eagerly whenever either source
+    changes via [set] or [update]. This is the two-source analogue of
+    [map]; for three or more sources, nest [map2] calls.
+
+    Postcondition: at every quiescent point (after any [set]/[update]
+    notification completes), [get (map2 f s1 s2) = f (get s1) (get s2)].
+
+    Note: like [map], the result is a regular signal — treat it as
+    read-only. When [s1] and [s2] share a common ancestor, a single
+    upstream change may transiently recompute the result with one
+    source updated and the other still stale (a "glitch"); the value is
+    always correct again once propagation completes. *)
+val map2 : ('a -> 'b -> 'c) -> 'a t -> 'b t -> 'c t
+
 (** [subscribe f s] attaches [f] to [s] so that it is invoked with the
     new value whenever [s] changes via [set] or [update]. [f] is NOT
     invoked at subscription time — only on subsequent changes.

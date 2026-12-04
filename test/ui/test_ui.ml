@@ -717,3 +717,46 @@ let%expect_test "bind_with drives a custom backend and unbinds" =
     after_unbind=[#app=<p>n=0</p>;#app=<p>n=1</p>]
     |}]
 ;;
+
+let%expect_test "signal map2 derives from two sources" =
+  let a = Signal.make 2 in
+  let b = Signal.make 3 in
+  let sum = Signal.map2 ( + ) a b in
+  let prod = Signal.map2 ( * ) a b in
+  let show tag =
+    Printf.printf "%s: sum=%d prod=%d\n" tag (Signal.get sum) (Signal.get prod)
+  in
+  show "init";
+  Signal.set a 5;
+  show "set_a";
+  Signal.set b 7;
+  show "set_b";
+  Signal.update (fun n -> n * 2) a;
+  show "update_a";
+  [%expect
+    {|
+    init: sum=5 prod=6
+    set_a: sum=8 prod=15
+    set_b: sum=12 prod=35
+    update_a: sum=17 prod=70
+    |}]
+;;
+
+let%expect_test "signal map2 converges on shared ancestor" =
+  let src = Signal.make 1 in
+  let double = Signal.map (fun n -> n * 2) src in
+  let triple = Signal.map (fun n -> n * 3) src in
+  let pair = Signal.map2 (fun x y -> x, y) double triple in
+  let show tag =
+    let x, y = Signal.get pair in
+    Printf.printf "%s: (%d, %d)\n" tag x y
+  in
+  show "init";
+  Signal.set src 4;
+  show "after_set";
+  [%expect
+    {|
+    init: (2, 3)
+    after_set: (8, 12)
+    |}]
+;;
