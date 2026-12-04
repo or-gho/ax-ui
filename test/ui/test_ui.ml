@@ -675,6 +675,40 @@ let%expect_test "client_router navigates and reacts" =
     |}]
 ;;
 
+let%expect_test "client_router matched projects route_result to option" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/", `Home; Ax_types.Method.Get, "/users/:id", `User ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/" in
+  let m = Client_router.matched router in
+  let show tag =
+    Printf.printf
+      "%s=%s\n"
+      tag
+      (match Signal.get m with
+       | Some `Home -> "home"
+       | Some `User -> "user"
+       | Some _ -> "?"
+       | None -> "none")
+  in
+  show "init";
+  router |> Client_router.navigate Ax_types.Method.Get "/users/9";
+  show "user";
+  router |> Client_router.navigate Ax_types.Method.Get "/nope";
+  show "miss";
+  router |> Client_router.navigate Ax_types.Method.Post "/users/9";
+  show "mna";
+  [%expect
+    {|
+    init=home
+    user=user
+    miss=none
+    mna=none
+    |}]
+;;
+
 let%expect_test "route_response maps route_result to Response.t" =
   let tbl =
     Ax_ui.routes

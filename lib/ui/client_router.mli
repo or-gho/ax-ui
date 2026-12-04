@@ -40,3 +40,16 @@ val current : 'a t -> 'a Ax_ui.route_result Signal.t
     Postcondition: [Signal.get (request r) = (meth, path)] and
     [Signal.get (current r)] reflects the new lookup. *)
 val navigate : Ax_types.Method.t -> string -> 'a t -> unit
+
+(** [matched r] returns a derived signal holding [Some v] when the
+    current route lookup is [Ax_ui.Matched (v, _)], and [None] for
+    [Ax_ui.No_route] and [Ax_ui.Method_not_allowed]. It is the
+    value-only projection of [current] — useful for rendering the
+    matched page value without matching on the full
+    [Ax_ui.route_result] at every read.
+
+    Postcondition: at every quiescent point,
+    [Signal.get (matched r) = (match Signal.get (current r) with
+    Ax_ui.Matched (v, _) -> Some v | _ -> None)]. Like [current], the
+    result is read-only — do not [Signal.set] it directly. *)
+val matched : 'a t -> 'a option Signal.t

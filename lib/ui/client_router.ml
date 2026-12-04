@@ -12,3 +12,11 @@ let create routes meth path =
 let request r = r.request
 let current r = r.current
 let navigate meth path r = Signal.set r.request (meth, path)
+
+let matched r =
+  Signal.map
+    (function
+      | Ax_ui.Matched (v, _) -> Some v
+      | Ax_ui.No_route | Ax_ui.Method_not_allowed _ -> None)
+    r.current
+;;
