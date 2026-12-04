@@ -1,9 +1,11 @@
 # `ax-ui` PPX Phase — Scoping
 
-This directory holds the syntactic-extension phase of `ax-ui`. The first
-deriver, `[@@deriving ax_query]`, is implemented in `ax_ui_ppx.ml` with
-`ppx_expect` snapshots in `test/`; remaining candidates stay scoped here
-so implementation slices stay small and the acyclic DAG is preserved.
+This directory holds the syntactic-extension phase of `ax-ui`. All three
+Stage-1 derivers — `[@@deriving ax_query]`, `[@@deriving ax_sse]`, and
+`[@@deriving ax_routes]` — are implemented in `ax_ui_ppx.ml` with
+`ppx_expect` snapshots (including compile-error rejection cases) in
+`test/`; Stage-2 `[% ... ]` extensions remain scoped below so
+implementation slices stay small and the acyclic DAG is preserved.
 Authoring mechanics (ppxlib derivers, extension nodes, airlock
 checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
 
@@ -71,17 +73,66 @@ registered as `ax_query` (`Lident "ax_query"`), matching the
 `[@@ax.query]` and `[@@query]` would match) if the Architect prefers
 attribute syntax over `[@@deriving]` composition.
 
-### Remaining Stage 1 candidates (names provisional)
+### Implemented: `[@@deriving ax_sse]`
 
-- `[@@deriving ax_routes]` (or `[@@ax.routes]`) on a variant/record of
-  route names → generates a route table fragment compatible with
-  `Ax_ui.routes` (which returns `('a routes, string) result`) plus a
-  typed `route_label`-style matcher. Expansion emits explicit
-  `type`/`let` bindings — no functor, no first-class module tricks.
-- `[@@deriving ax_sse]` (or `[@@ax.sse]`) on a record describing an SSE
-  payload → generates `Ax_types.Sse.event` construction code (reusing
-  the smart constructor, preserving its `Invalid_argument` airlocks on
-  `\r`/`\n`/`\x00` and negative `retry_ms`).
+Registered the same way (`Deriving.add` + `Generator.V2.make_noarg`,
+str + sig). Applied to a record describing an SSE payload — required
+`data : string`, optional `event`/`id` (`string` or `string option`),
+optional `retry_ms` (`int` or `int option`) — it generates:
+
+```ocaml
+val to_sse_event : t -> Ax_types.Sse.event
+```
+
+`string`/`int` fields are passed as `~event:`/`~id:`/`~retry_ms:`
+(always present); `string option`/`int option` fields are forwarded as
+`?event:`/`?id:`/`?retry_ms:` verbatim. The body delegates to the
+`Ax_types.Sse.event` smart constructor, preserving its
+`Invalid_argument` airlocks on CR/LF/NUL in `event`/`id` and negative
+`retry_ms`; a paired `assert` checks `data` round-trips verbatim.
+Rejections: other field names/types, non-record kinds, empty records,
+type parameters, multi-declaration groups.
+
+### Implemented: `[@@deriving ax_routes]`
+
+Registered identically. Applied to a **non-empty variant** whose
+constructors each carry a `string * string` payload —
+`(method name, path pattern)` — it generates:
+
+```ocaml
+val to_entry : t -> (Ax_types.Method.t * string * t)
+val route_label : t -> (string, string) result
+```
+
+`to_entry` converts the method name via `Ax_types.Method.of_string`
+and returns the constructor itself as the route-table value, so
+`List.map to_entry routes` feeds `Ax_ui.routes` directly and
+`Ax_ui.route_lookup`'s `Matched` carries the typed route constructor.
+A paired `assert` verifies payload identity; `route_label` delegates
+to `Ax_ui.route_label`, preserving pattern validation. Rejections:
+non-variant kinds, empty variants, constructors without exactly a
+`string * string` payload (constant, wrong arity/types, inline-record
+payloads all error at the constructor location), type parameters,
+multi-declaration groups.
+
+### Stage 1 status & rejection-test harness
+
+All three Stage-1 derivers are implemented and snapshot-tested.
+Deriver rejections are **compile-time** `Location.Error`s, so they
+cannot live in the same compilation unit as `let%expect_test`; the
+test suite instead writes fixture `.ml` files and expands them with
+dune's generated ppx driver:
+
+```sh
+ppx.exe -impl <fixture>.ml -null
+```
+
+`ppx/test/test_ax_ui_ppx.ml` discovers the driver by scanning
+`.ppx/*/ppx.exe` (and `default/.ppx/*/ppx.exe`) upward from the test
+sandbox cwd for the binary containing `ax_ui_ppx`, captures stderr,
+and snapshots the located `Error: [@deriving ...]` diagnostics —
+covering non-record/non-variant kinds, type parameters, invalid
+fields/payloads, and multi-declaration groups for all three derivers.
 
 Rules for every `[@@ ... ]` / `[@@deriving ... ]` expansion:
 
