@@ -147,3 +147,16 @@ val forward : 'a t -> unit
     Ax_ui.Matched (v, _) -> Some v | _ -> None)]. Like [current], the
     result is read-only — do not [Signal.set] it directly. *)
 val matched : 'a t -> 'a option Signal.t
+
+(** [params r] returns a derived signal holding the path parameters
+    of the current route match — the [Ax_router.Params.t] extracted
+    by the pattern (e.g. ["id" => "42"] for [/users/:id]). Holds
+    [Ax_router.Params.empty] while the lookup is [Ax_ui.No_route] or
+    [Ax_ui.Method_not_allowed]. Built once at [create] and shared
+    across calls, like [path] and [http_method].
+
+    Postcondition: at every quiescent point, [Signal.get (params r)
+    = (match Signal.get (current r) with Ax_ui.Matched (_, p) -> p |
+    _ -> Ax_router.Params.empty)]. Like [current], the result is
+    read-only — do not [Signal.set] it directly. *)
+val params : 'a t -> Ax_router.Params.t Signal.t

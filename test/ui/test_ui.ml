@@ -1132,6 +1132,46 @@ let%expect_test "client_router path and method project request" =
     |}]
 ;;
 
+let%expect_test "client_router params projects matched route params" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/", `Home
+      ; Ax_types.Method.Get, "/users/:id", `User
+      ; Ax_types.Method.Get, "/users/:id/posts/:pid", `Post
+      ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/users/42" in
+  let ps = Client_router.params router in
+  let show tag =
+    Printf.printf
+      "%s: id=%s pid=%s\n"
+      tag
+      (match Ax_router.Params.get (Signal.get ps) "id" with
+       | Some s -> s
+       | None -> "-")
+      (match Ax_router.Params.get (Signal.get ps) "pid" with
+       | Some s -> s
+       | None -> "-")
+  in
+  Printf.printf "shared=%b\n" (ps == Client_router.params router);
+  show "init";
+  router |> Client_router.navigate Ax_types.Method.Get "/users/7/posts/9";
+  show "post";
+  router |> Client_router.navigate Ax_types.Method.Get "/";
+  show "home";
+  router |> Client_router.navigate Ax_types.Method.Get "/nope";
+  show "miss";
+  [%expect
+    {|
+    shared=true
+    init: id=42 pid=-
+    post: id=7 pid=9
+    home: id=- pid=-
+    miss: id=- pid=-
+    |}]
+;;
+
 let%expect_test "client_router can_go_*_signal track history reactively" =
   let tbl =
     Ax_ui.routes
