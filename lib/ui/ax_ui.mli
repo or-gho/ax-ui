@@ -339,6 +339,21 @@ val add_class : string -> node -> node
     [node]. *)
 val remove_class : string -> node -> node
 
+(** [toggle_class name node] flips the membership of the class token
+    [name] on [node] — the [classList.toggle] analogue. [name] must
+    be a single non-empty token without spaces (asserted, same
+    precondition as [add_class] and [remove_class]). Delegates to
+    [remove_class name node] when [name] is present and to
+    [add_class name node] otherwise, so all merge, cleanup, and
+    [Text]-passthrough semantics of those helpers apply unchanged.
+
+    Postcondition: [has_class name (toggle_class name node) =
+    not (has_class name node)]; [classes_of
+    (toggle_class name node)] equals [classes_of node] with [name]
+    appended last (when added) or removed (when present); [Text]
+    nodes are returned unchanged. *)
+val toggle_class : string -> node -> node
+
 (** [route_label method pattern] validates [pattern] as an
     [Ax_router.Path_pattern] and, on success, returns its canonical
     display form [METHOD pattern] (e.g. [GET /users/:id]) for UI route

@@ -272,6 +272,11 @@ let remove_class name node =
     else set_attr "class" (String.concat " " rest) node)
 ;;
 
+let toggle_class name node =
+  assert (name <> "" && not (String.contains name ' '));
+  if has_class name node then remove_class name node else add_class name node
+;;
+
 let route_label meth pattern =
   match Ax_router.Path_pattern.compile pattern with
   | Error e -> Error e

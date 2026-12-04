@@ -759,6 +759,40 @@ let%expect_test "remove_class drops tokens and cleans empty class" =
     |}]
 ;;
 
+let%expect_test "toggle_class flips membership via add/remove_class" =
+  let layered =
+    Ax_ui.el "div" []
+    |> Ax_ui.attr "class" "box  active"
+    |> Ax_ui.with_style (Ax_style.class_ "card")
+  in
+  let show name n =
+    Printf.printf
+      "%s: [%s] has_active=%b\n"
+      name
+      (String.concat "," (Ax_ui.classes_of n))
+      (Ax_ui.has_class "active" n)
+  in
+  show "on" (Ax_ui.toggle_class "fresh" layered);
+  let off = Ax_ui.toggle_class "active" layered in
+  show "off" off;
+  let emptied = Ax_ui.toggle_class "card" (Ax_ui.toggle_class "box" off) in
+  show "empty" emptied;
+  Printf.printf
+    "empty_attr=%s\n"
+    (match Ax_ui.get_attr "class" emptied with
+     | Some v -> v
+     | None -> "-");
+  show "text" (Ax_ui.toggle_class "x" (Ax_ui.text "t"));
+  [%expect
+    {|
+    on: [box,active,card,fresh] has_active=true
+    off: [box,card] has_active=false
+    empty: [] has_active=false
+    empty_attr=-
+    text: [] has_active=false
+    |}]
+;;
+
 let%expect_test "route_label validates pattern and formats method" =
   print_endline
     (match Ax_ui.route_label Ax_types.Method.Get "/users/:id" with
