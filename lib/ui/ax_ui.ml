@@ -19,6 +19,8 @@ type node = Ax_html.node
 let text = Ax_html.text
 let el = Ax_html.el
 let attr = Ax_html.attr
+let set_attr = Ax_html.set_attr
+let remove_attr = Ax_html.remove_attr
 let render = Ax_html.render
 
 let children node =

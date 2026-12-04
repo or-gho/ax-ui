@@ -760,3 +760,16 @@ let%expect_test "signal map2 converges on shared ancestor" =
     after_set: (8, 12)
     |}]
 ;;
+
+let%expect_test "ax_ui set_attr and remove_attr facade" =
+  let node =
+    Ax_ui.el "div" []
+    |> Ax_ui.attr "id" "a"
+    |> Ax_ui.attr "class" "x"
+    |> Ax_ui.attr "id" "dup"
+    |> Ax_ui.set_attr "id" "b"
+    |> Ax_ui.remove_attr "class"
+  in
+  print_endline (Ax_ui.render node);
+  [%expect {| <div id="b"></div> |}]
+;;

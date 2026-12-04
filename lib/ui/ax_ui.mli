@@ -53,6 +53,27 @@ val el : string -> node list -> node
     [(name, value)]. *)
 val attr : string -> string -> node -> node
 
+(** [set_attr name value node] delegates to [Ax_html.set_attr]: sets
+    attribute [name] to [value] on element [node], removing any
+    existing attributes of that name (including duplicates) and
+    appending [(name, value)] at the end. [node] must be an element
+    (not [Text]).
+
+    Precondition: [String.trim name <> ""].
+    Postcondition: the result contains exactly one attribute named
+    [name], with value [value], at the end of the attribute list. *)
+val set_attr : string -> string -> node -> node
+
+(** [remove_attr name node] delegates to [Ax_html.remove_attr]: removes
+    every attribute named [name] from element [node], preserving the
+    order of the remaining attributes. Removing an absent name is a
+    no-op. [node] must be an element (not [Text]).
+
+    Precondition: [String.trim name <> ""].
+    Postcondition: the result's attribute list contains no pair whose
+    name equals [name]. *)
+val remove_attr : string -> node -> node
+
 (** [render node] serializes [node] to a canonical HTML string. Text
     escapes ampersand, angle brackets; attribute values additionally
     escape double-quote and apostrophe. Attribute names are emitted
