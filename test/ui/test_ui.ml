@@ -810,6 +810,48 @@ let%expect_test "client_router matched projects route_result to option" =
     |}]
 ;;
 
+let%expect_test "client_router back/forward history navigation" =
+  let tbl =
+    Ax_ui.routes
+      [ Ax_types.Method.Get, "/a", `A
+      ; Ax_types.Method.Get, "/b", `B
+      ; Ax_types.Method.Get, "/c", `C
+      ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/a" in
+  let path () = snd (Signal.get (Client_router.request router)) in
+  let flags () =
+    Printf.printf
+      "back=%b fwd=%b path=%s\n"
+      (Client_router.can_go_back router)
+      (Client_router.can_go_forward router)
+      (path ())
+  in
+  router |> Client_router.navigate Ax_types.Method.Get "/b";
+  router |> Client_router.navigate Ax_types.Method.Get "/c";
+  flags ();
+  Client_router.back router;
+  flags ();
+  Client_router.back router;
+  flags ();
+  Client_router.back router;
+  flags ();
+  Client_router.forward router;
+  flags ();
+  router |> Client_router.navigate Ax_types.Method.Get "/b";
+  flags ();
+  [%expect
+    {|
+    back=true fwd=false path=/c
+    back=true fwd=true path=/b
+    back=false fwd=true path=/a
+    back=false fwd=true path=/a
+    back=true fwd=true path=/b
+    back=true fwd=false path=/b
+    |}]
+;;
+
 let%expect_test "route_response maps route_result to Response.t" =
   let tbl =
     Ax_ui.routes

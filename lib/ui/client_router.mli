@@ -34,12 +34,45 @@ val current : 'a t -> 'a Ax_ui.route_result Signal.t
 
 (** [navigate meth path r] sets the router's request to [(meth, path)]
     via [Signal.set], which propagates to the derived [current] signal
-    and all of its subscribers/maps. [meth] and [path] come first so
-    [r |> Client_router.navigate meth path] pipes cleanly.
+    and all of its subscribers/maps. The previous request is pushed
+    onto the back stack and the forward stack is cleared. [meth] and
+    [path] come first so [r |> Client_router.navigate meth path]
+    pipes cleanly.
 
     Postcondition: [Signal.get (request r) = (meth, path)] and
     [Signal.get (current r)] reflects the new lookup. *)
 val navigate : Ax_types.Method.t -> string -> 'a t -> unit
+
+(** [can_go_back r] reports whether [back r] would change the
+    request — true iff at least one [navigate] has recorded a previous
+    request. Point-in-time predicate (not a signal): re-check after
+    each navigation. *)
+val can_go_back : 'a t -> bool
+
+(** [can_go_forward r] reports whether [forward r] would change the
+    request — true iff a [back] has been taken since the last
+    [navigate]. Point-in-time predicate (not a signal). *)
+val can_go_forward : 'a t -> bool
+
+(** [back r] restores the most recently navigated-away request, if
+    any, moving the current request onto the forward stack. No-op when
+    the back stack is empty. History is recorded only by [navigate] —
+    direct [Signal.set] on [request r] bypasses the stacks.
+
+    Postcondition: when the back stack was non-empty, [request r]
+    becomes the popped entry and [can_go_forward r] is true; when
+    empty, [r] is unchanged. *)
+val back : 'a t -> unit
+
+(** [forward r] re-applies the most recently backed-from request, if
+    any, moving the current request onto the back stack. No-op when
+    the forward stack is empty. Like [back], only [navigate] and
+    [back]/[forward] themselves maintain the stacks.
+
+    Postcondition: when the forward stack was non-empty, [request r]
+    becomes the popped entry and [can_go_back r] is true; when empty,
+    [r] is unchanged. *)
+val forward : 'a t -> unit
 
 (** [matched r] returns a derived signal holding [Some v] when the
     current route lookup is [Ax_ui.Matched (v, _)], and [None] for
