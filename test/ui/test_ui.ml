@@ -1214,6 +1214,30 @@ let%expect_test "signal filter_map holds last value on None" =
     |}]
 ;;
 
+let%expect_test "signal merge takes the most recently written source" =
+  let s1 = Signal.make "a" in
+  let s2 = Signal.make "x" in
+  let m = Signal.merge s1 s2 in
+  let show tag = Printf.printf "%s: m=%s\n" tag (Signal.get m) in
+  show "init";
+  Signal.set s1 "b";
+  show "s1_b";
+  Signal.set s2 "y";
+  show "s2_y";
+  s1 |> Signal.update (fun _ -> "c");
+  show "s1_c";
+  Signal.set s2 "z";
+  show "s2_z";
+  [%expect
+    {|
+    init: m=a
+    s1_b: m=b
+    s2_y: m=y
+    s1_c: m=c
+    s2_z: m=z
+    |}]
+;;
+
 let%expect_test "ax_ui set_attr and remove_attr facade" =
   let node =
     Ax_ui.el "div" []

@@ -69,5 +69,13 @@ let filter_map f init src =
   dst
 ;;
 
+let merge s1 s2 =
+  let dst = make (get s1) in
+  let notify src = set dst (get src) in
+  s1.listeners <- s1.listeners @ [ (fun () -> notify s1) ];
+  s2.listeners <- s2.listeners @ [ (fun () -> notify s2) ];
+  dst
+;;
+
 let subscribe f s = s.listeners <- s.listeners @ [ (fun () -> f (get s)) ]
 let dispatch step state msg = update (fun m -> step m msg) state

@@ -131,6 +131,24 @@ val scan : ('acc -> 'a -> 'acc) -> 'acc -> 'a t -> 'acc t
     read-only. *)
 val filter_map : ('a -> 'b option) -> 'b -> 'a t -> 'b t
 
+(** [merge s1 s2] creates a derived signal holding [get s1]
+    initially; whenever either source changes via [set] or
+    [update], the result takes the new value of the source that
+    changed — a last-write-wins union of two same-typed streams.
+    This is the choice/union analogue of [map2]'s pairing: useful
+    for merging independent event sources (e.g. two input fields
+    feeding one model) without an explicit tagged-sum type.
+
+    Postcondition: [get (merge s1 s2) = get s1] before any source
+    change; after [set s1 v] it equals [v], and after [set s2 w] it
+    equals [w]. At every quiescent point it equals the value of the
+    source most recently written via [set] or [update].
+
+    Note: like [map], the result is a regular signal — treat it as
+    read-only. When [s1] and [s2] are updated in the same synchronous
+    burst, the value reflects whichever notification ran last. *)
+val merge : 'a t -> 'a t -> 'a t
+
 (** [subscribe f s] attaches [f] to [s] so that it is invoked with the
     new value whenever [s] changes via [set] or [update]. [f] is NOT
     invoked at subscription time — only on subsequent changes.
