@@ -95,6 +95,26 @@ val map3 : ('a -> 'b -> 'c -> 'd) -> 'a t -> 'b t -> 'c t -> 'd t
     treat it as read-only. *)
 val distinct : ('a -> 'a -> bool) -> 'a t -> 'a t
 
+(** [scan step init src] creates a stateful derived signal: it starts
+    holding [init], and on every change of [src] (via [set] or
+    [update]) folds the new source value into an internal accumulator
+    with [step] and publishes the result. This is the classic
+    scan/fold-over-time combinator — e.g. running totals, event
+    histories, or model accumulation.
+
+    Postcondition: [get (scan step init src) = init] before the first
+    source change; after the [n]-th change with source values
+    [v1] .. [vn], the result equals [step (... (step init v1) ...)
+    vn] — each [step] applied exactly once per notification, in
+    order.
+
+    Note: like [map], the result is a regular signal — treat it as
+    read-only. The accumulator is internal state: writes to [src]
+    that do not change its value still trigger [step] (scan folds per
+    notification, not per distinct value — compose with [distinct] to
+    suppress). *)
+val scan : ('acc -> 'a -> 'acc) -> 'acc -> 'a t -> 'acc t
+
 (** [subscribe f s] attaches [f] to [s] so that it is invoked with the
     new value whenever [s] changes via [set] or [update]. [f] is NOT
     invoked at subscription time — only on subsequent changes.

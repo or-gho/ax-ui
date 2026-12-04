@@ -47,5 +47,16 @@ let distinct eq src =
   dst
 ;;
 
+let scan step init src =
+  let dst = make init in
+  let acc = ref init in
+  let notify () =
+    acc := step !acc (get src);
+    set dst !acc
+  in
+  src.listeners <- src.listeners @ [ notify ];
+  dst
+;;
+
 let subscribe f s = s.listeners <- s.listeners @ [ (fun () -> f (get s)) ]
 let dispatch step state msg = update (fun m -> step m msg) state

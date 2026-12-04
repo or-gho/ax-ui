@@ -935,6 +935,33 @@ let%expect_test "signal distinct suppresses eq-equal updates" =
     |}]
 ;;
 
+let%expect_test "signal scan accumulates across source updates" =
+  let src = Signal.make 0 in
+  let total = Signal.scan ( + ) 0 src in
+  let seen = Signal.scan (fun acc v -> v :: acc) [] src in
+  let show tag =
+    Printf.printf
+      "%s: total=%d seen=%s\n"
+      tag
+      (Signal.get total)
+      (String.concat "," (List.map string_of_int (Signal.get seen)))
+  in
+  show "init";
+  Signal.set src 5;
+  show "add5";
+  Signal.update (fun n -> n + 3) src;
+  show "add8";
+  Signal.set src 8;
+  show "same8";
+  [%expect
+    {|
+    init: total=0 seen=
+    add5: total=5 seen=5
+    add8: total=13 seen=8,5
+    same8: total=21 seen=8,8,5
+    |}]
+;;
+
 let%expect_test "ax_ui set_attr and remove_attr facade" =
   let node =
     Ax_ui.el "div" []
