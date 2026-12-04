@@ -153,6 +153,41 @@ Rules for every `[@@ ... ]` / `[@@deriving ... ]` expansion:
    ending in `[%expect]` (it captures printed stdout); a bare
    `expr [%expect]` parses as function application.
 
+#### Snapshot promotion workflow (`dune runtest` → `dune promote`)
+
+`ppx_expect` does **not** rewrite `[%expect]` blocks in place. When an
+inline test's actual output differs from the snapshot, the runner
+stages a corrected copy of the whole source file under
+`_build/.promotion-staging/<dir>/<file>.ml` (visible as
+`_build/.promotion-staging/...` after `dune runtest`), and the test
+reports the diff. `dune promote` then copies the staged file over the
+source:
+
+```sh
+dune runtest   # inspect the reported diff first
+dune promote   # apply _build/.promotion-staging/* to the source tree
+```
+
+Always **inspect the diff before promoting** — an unexpected snapshot
+change may indicate a regression, not a stale snapshot (AGENTS.md §5).
+
+Run tests **only through `dune runtest`/`dune build @runtest`**, never
+by invoking `inline-test-runner.exe` (or `ppx.exe`) manually:
+
+- The runner executes inside a dune sandbox
+  (`_build/.sandbox/<hash>/default/...`) whose cwd lacks the repo
+  root; `ppx_driver`'s upward `.ppx/` scan and the rejection
+  harness's fixture writes depend on that sandbox layout. Run from a
+  mismatched cwd (e.g. the source dir or repo root) and driver
+  discovery fails with `ppx driver not found`, or fixture `.ml`
+  files leak into the source tree.
+- `ppx_expect` resolves the file to correct relative to the build
+  dir; a manual run writes `*.ml.corrected` next to whatever cwd it
+  was launched from — producing stray `.corrected` files that
+  `just advance` refuses to checkpoint over.
+- `ppx.exe -impl` exits 0 even when the ppx reports located errors;
+  stderr text (not the exit code) is the rejection signal.
+
 ## Stage 2 — `[% ... ]` expression/node extensions
 
 Goal: desugar view syntax into `Ax_ui.node` values consumed by
