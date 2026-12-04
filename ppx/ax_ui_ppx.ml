@@ -754,6 +754,274 @@ let ax_text_extension =
     (fun ~ctxt items -> expand_ax_text ~ctxt items)
 ;;
 
+(* Stage 2: [%html {| ... |}] — static markup -> Ax_ui.node *)
+
+type html_tree =
+  | HText of string
+  | HElem of string * (string * string) list * html_tree list
+
+let html_name_start c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+let html_name_char c = html_name_start c || (c >= '0' && c <= '9') || c = '-' || c = '_'
+let html_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
+
+let rec html_skip_ws s i =
+  if i < String.length s && html_space s.[i] then html_skip_ws s (i + 1) else i
+;;
+
+let html_name s i =
+  if i < String.length s && html_name_start s.[i]
+  then (
+    let rec go j =
+      if j < String.length s && html_name_char s.[j] then go (j + 1) else j
+    in
+    let j = go (i + 1) in
+    Some (String.sub s i (j - i), j))
+  else None
+;;
+
+let html_quoted s i =
+  if i >= String.length s || (s.[i] <> '"' && s.[i] <> '\'')
+  then None
+  else (
+    let q = s.[i] in
+    let rec go j =
+      if j >= String.length s
+      then None
+      else if s.[j] = q
+      then Some (String.sub s (i + 1) (j - i - 1), j + 1)
+      else go (j + 1)
+    in
+    go (i + 1))
+;;
+
+let html_entity s i =
+  let n = String.length s in
+  let rec scan j name =
+    if j >= n || j - i > 11
+    then None
+    else if s.[j] = ';'
+    then (
+      match name with
+      | "amp" -> Some ("&", j + 1)
+      | "lt" -> Some ("<", j + 1)
+      | "gt" -> Some (">", j + 1)
+      | "quot" -> Some ("\"", j + 1)
+      | "apos" | "#39" -> Some ("'", j + 1)
+      | _ -> None)
+    else if s.[j] = '&'
+    then None
+    else scan (j + 1) (name ^ String.make 1 s.[j])
+  in
+  scan (i + 1) ""
+;;
+
+let html_unescape s =
+  let n = String.length s in
+  let buf = Buffer.create n in
+  let rec go i =
+    if i < n
+    then
+      if s.[i] = '&'
+      then (
+        match html_entity s i with
+        | Some (txt, j) ->
+          Buffer.add_string buf txt;
+          go j
+        | None ->
+          Buffer.add_char buf '&';
+          go (i + 1))
+      else (
+        Buffer.add_char buf s.[i];
+        go (i + 1))
+  in
+  go 0;
+  Buffer.contents buf
+;;
+
+let rec html_attrs ~loc s i acc =
+  let i = html_skip_ws s i in
+  if i >= String.length s
+  then AL.raise_errorf ~loc "[%%html] unterminated tag: expected '>' or '/>'"
+  else (
+    match s.[i] with
+    | '>' -> List.rev acc, i + 1, false
+    | '/' when i + 1 < String.length s && s.[i + 1] = '>' -> List.rev acc, i + 2, true
+    | _ when html_name_start s.[i] ->
+      (match html_name s i with
+       | Some (k, j) -> html_attr_value ~loc s j k acc
+       | None -> assert false)
+    | _ -> AL.raise_errorf ~loc "[%%html] malformed attribute in tag")
+
+and html_attr_value ~loc s j k acc =
+  let j = html_skip_ws s j in
+  if j >= String.length s || s.[j] <> '='
+  then AL.raise_errorf ~loc "[%%html] attribute [%s] needs =\"value\"" k
+  else (
+    let j = html_skip_ws s (j + 1) in
+    match html_quoted s j with
+    | Some (raw, k2) -> html_attrs ~loc s k2 ((k, html_unescape raw) :: acc)
+    | None -> AL.raise_errorf ~loc "[%%html] attribute [%s] needs a quoted value" k)
+;;
+
+let html_at_close s i = i + 1 < String.length s && s.[i] = '<' && s.[i + 1] = '/'
+
+let html_close_tag ~loc s i =
+  let j = html_skip_ws s (i + 2) in
+  match html_name s j with
+  | Some (name, k) ->
+    let k = html_skip_ws s k in
+    if k < String.length s && s.[k] = '>'
+    then name, k + 1
+    else AL.raise_errorf ~loc "[%%html] malformed closing tag </%s>" name
+  | None -> AL.raise_errorf ~loc "[%%html] malformed closing tag"
+;;
+
+let html_text s i =
+  let n = String.length s in
+  let rec go j = if j < n && s.[j] <> '<' then go (j + 1) else j in
+  let j = go i in
+  HText (html_unescape (String.sub s i (j - i))), j
+;;
+
+let rec html_node ~loc s i =
+  if s.[i] = '<'
+  then
+    if i + 1 >= String.length s
+    then AL.raise_errorf ~loc "[%%html] stray '<' at end of markup"
+    else (
+      match s.[i + 1] with
+      | '/' -> AL.raise_errorf ~loc "[%%html] unexpected closing tag"
+      | '!' | '?' ->
+        AL.raise_errorf ~loc "[%%html] comments and declarations are not supported"
+      | c when html_name_start c -> html_element ~loc s i
+      | _ -> AL.raise_errorf ~loc "[%%html] malformed tag")
+  else html_text s i
+
+and html_element ~loc s i =
+  match html_name s (i + 1) with
+  | Some (tag, j) ->
+    let attrs, j, selfclose = html_attrs ~loc s j [] in
+    if selfclose
+    then HElem (tag, attrs, []), j
+    else (
+      let children, k = html_children ~loc s j tag in
+      HElem (tag, attrs, children), k)
+  | None -> AL.raise_errorf ~loc "[%%html] malformed tag name"
+
+and html_children ~loc s i tag =
+  let rec loop acc j =
+    if j >= String.length s
+    then AL.raise_errorf ~loc "[%%html] unclosed tag <%s>" tag
+    else if html_at_close s j
+    then (
+      let name, k = html_close_tag ~loc s j in
+      if name = tag
+      then List.rev acc, k
+      else
+        AL.raise_errorf
+          ~loc
+          "[%%html] mismatched closing tag </%s> (expected </%s>)"
+          name
+          tag)
+    else (
+      let nd, j2 = html_node ~loc s j in
+      loop (nd :: acc) j2)
+  in
+  loop [] i
+;;
+
+let rec html_nodes ~loc s i =
+  if i >= String.length s || html_at_close s i
+  then [], i
+  else (
+    let nd, j = html_node ~loc s i in
+    let rest, k = html_nodes ~loc s j in
+    nd :: rest, k)
+;;
+
+let html_parse ~loc s =
+  let nodes, i = html_nodes ~loc s 0 in
+  if i < String.length s
+  then AL.raise_errorf ~loc "[%%html] unmatched closing tag"
+  else (
+    match nodes with
+    | [] -> AL.raise_errorf ~loc "[%%html] markup is empty"
+    | [ nd ] -> nd
+    | _ -> AL.raise_errorf ~loc "[%%html] markup must have exactly one root node")
+;;
+
+let ax_html_str ~loc s = H.Exp.constant ~loc (H.Const.string ~loc s)
+
+let ax_html_list ~loc es =
+  List.fold_right
+    (fun e acc ->
+       H.Exp.construct ~loc (mlid "::" loc) (Some (H.Exp.tuple ~loc [ e; acc ])))
+    es
+    (H.Exp.construct ~loc (mlid "[]" loc) None)
+;;
+
+let rec ax_html_expr ~loc = function
+  | HText s -> ax_call ~loc [ "Ax_ui"; "text" ] [ ax_html_str ~loc s ]
+  | HElem (tag, attrs, children) ->
+    let kids = ax_html_list ~loc (List.map (ax_html_expr ~loc) children) in
+    let base = ax_call ~loc [ "Ax_ui"; "el" ] [ ax_html_str ~loc tag; kids ] in
+    List.fold_left
+      (fun acc (k, v) ->
+         ax_call ~loc [ "Ax_ui"; "attr" ] [ ax_html_str ~loc k; ax_html_str ~loc v; acc ])
+      base
+      attrs
+;;
+
+let ax_html_build ~loc tree =
+  let id x = H.Exp.ident ~loc (mlid x loc) in
+  let is_el =
+    match tree with
+    | HElem _ -> true
+    | HText _ -> false
+  in
+  let check =
+    ax_call
+      ~loc
+      [ "Option"; (if is_el then "is_some" else "is_none") ]
+      [ ax_call ~loc [ "Ax_ui"; "tag" ] [ id "ax_html_result" ] ]
+  in
+  ax_let_
+    ~loc
+    [ "ax_html_result", ax_html_expr ~loc tree ]
+    (H.Exp.sequence ~loc (H.Exp.assert_ ~loc check) (id "ax_html_result"))
+;;
+
+let ax_html_string items =
+  match items with
+  | [ { pstr_desc =
+          Pstr_eval ({ pexp_desc = Pexp_constant (Pconst_string (s, _, _)); _ }, [])
+      ; _
+      }
+    ] -> Some s
+  | _ -> None
+;;
+
+let ax_html_bad_payload ~loc =
+  AL.raise_errorf
+    ~loc
+    "[%%html] expects a single string literal payload, e.g. [%%html {|<h1>Title</h1>|}]"
+;;
+
+let expand_ax_html ~ctxt items =
+  let loc = Expansion_context.Extension.extension_point_loc ctxt in
+  match ax_html_string items with
+  | Some s -> ax_html_build ~loc (html_parse ~loc s)
+  | None -> ax_html_bad_payload ~loc
+;;
+
+let ax_html_extension =
+  Extension.V3.declare
+    "html"
+    Extension.Context.expression
+    Ast_pattern.(pstr (many __))
+    (fun ~ctxt items -> expand_ax_html ~ctxt items)
+;;
+
 let () =
   ignore
     (Deriving.add
@@ -785,5 +1053,6 @@ let () =
       [ Context_free.Rule.extension ax_el_extension
       ; Context_free.Rule.extension ax_text_extension
       ; Context_free.Rule.extension ax_attr_extension
+      ; Context_free.Rule.extension ax_html_extension
       ]
 ;;

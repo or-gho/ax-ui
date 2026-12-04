@@ -209,42 +209,47 @@ let file_contains file needle =
 let ppx_in_dir dir =
   if Sys.file_exists dir
   then
-    Array.fold_left
-      (fun acc h ->
-         match acc with
-         | Some _ -> acc
-         | None ->
-           let exe = Filename.concat (Filename.concat dir h) "ppx.exe" in
-           if Sys.file_exists exe && file_contains exe "ax_ui_ppx" then Some exe else None)
-      None
-      (Sys.readdir dir)
-  else None
+    Array.to_list (Sys.readdir dir)
+    |> List.filter_map (fun h ->
+      let exe = Filename.concat (Filename.concat dir h) "ppx.exe" in
+      if Sys.file_exists exe && file_contains exe "ax_ui_ppx" then Some exe else None)
+  else []
+;;
+
+let ppx_mtime exe = (Unix.LargeFile.stat exe).Unix.LargeFile.st_mtime
+
+let ppx_newest = function
+  | [] -> invalid_arg "ppx_newest"
+  | hd :: tl ->
+    List.fold_left (fun a b -> if ppx_mtime b > ppx_mtime a then b else a) hd tl
 ;;
 
 let ppx_driver () =
-  let rec search = function
+  let rec search acc = function
     | [] ->
-      let env name =
-        try Sys.getenv name with
-        | Not_found -> "<unset>"
-      in
-      failwith
-        (Printf.sprintf
-           "ppx driver not found; cwd=%s DUNE_BUILD_DIR=%s PWD=%s"
-           (Sys.getcwd ())
-           (env "DUNE_BUILD_DIR")
-           (env "PWD"))
+      (match acc with
+       | [] ->
+         let env name =
+           try Sys.getenv name with
+           | Not_found -> "<unset>"
+         in
+         failwith
+           (Printf.sprintf
+              "ppx driver not found; cwd=%s DUNE_BUILD_DIR=%s PWD=%s"
+              (Sys.getcwd ())
+              (env "DUNE_BUILD_DIR")
+              (env "PWD"))
+       | exes -> ppx_newest exes)
     | pre :: rest ->
-      let cands =
+      let dirs =
         [ Filename.concat pre ".ppx"
         ; Filename.concat (Filename.concat pre "default") ".ppx"
         ]
       in
-      (match List.find_map ppx_in_dir cands with
-       | Some exe -> exe
-       | None -> search rest)
+      search (List.concat_map ppx_in_dir dirs @ acc) rest
   in
   search
+    []
     [ ""
     ; "."
     ; ".."
@@ -302,6 +307,16 @@ let%expect_test "derivers reject invalid declarations" =
     ; "ax_attr_four_args", "let x = [%ax.attr \"a\" \"b\" c d];;\n"
     ; "ax_attr_labeled", "let x = [%ax.attr \"a\" ~k:\"b\" c];;\n"
     ; "ax_attr_type_item", "let x = [%ax.attr type t = int];;\n"
+    ; "ax_html_empty", "let x = [%html \"\"];;\n"
+    ; "ax_html_two_items", "let x = [%html \"a\";; \"b\"];;\n"
+    ; "ax_html_nonstring", "let x = [%html 42];;\n"
+    ; "ax_html_expr", "let x = [%html \"a\" ^ \"b\"];;\n"
+    ; "ax_html_type_item", "let x = [%html type t = int];;\n"
+    ; "ax_html_unclosed", "let x = [%html {|<div>x|}];;\n"
+    ; "ax_html_mismatch", "let x = [%html {|<div></span>|}];;\n"
+    ; "ax_html_multiroot", "let x = [%html {|a<b>x</b>|}];;\n"
+    ; "ax_html_bad_attr", "let x = [%html {|<div class=x>y</div>|}];;\n"
+    ; "ax_html_comment", "let x = [%html {|<div><!-- c -->x</div>|}];;\n"
     ]
   in
   List.iter
@@ -310,7 +325,7 @@ let%expect_test "derivers reject invalid declarations" =
        ppx_reject name src)
     cases;
   [%expect
-    {|
+    {xxx|
     ### ax_query_nonrecord
     File "ax_query_nonrecord.ml", line 1, characters 0-34:
     1 | type t = int [@@deriving ax_query]
@@ -436,7 +451,57 @@ let%expect_test "derivers reject invalid declarations" =
     1 | let x = [%ax.attr type t = int];;
                 ^^^^^^^^^^^^^^^^^^^^^^^
     Error: [%ax.attr] expects payload [key value node] — three expressions,      e.g. [%ax.attr "class" "btn" node]
-    |}]
+    ### ax_html_empty
+    File "ax_html_empty.ml", line 1, characters 8-18:
+    1 | let x = [%html ""];;
+                ^^^^^^^^^^
+    Error: [%html] markup is empty
+    ### ax_html_two_items
+    File "ax_html_two_items.ml", line 1, characters 8-25:
+    1 | let x = [%html "a";; "b"];;
+                ^^^^^^^^^^^^^^^^^
+    Error: [%html] expects a single string literal payload, e.g. [%html {|<h1>Title</h1>|}]
+    ### ax_html_nonstring
+    File "ax_html_nonstring.ml", line 1, characters 8-18:
+    1 | let x = [%html 42];;
+                ^^^^^^^^^^
+    Error: [%html] expects a single string literal payload, e.g. [%html {|<h1>Title</h1>|}]
+    ### ax_html_expr
+    File "ax_html_expr.ml", line 1, characters 8-25:
+    1 | let x = [%html "a" ^ "b"];;
+                ^^^^^^^^^^^^^^^^^
+    Error: [%html] expects a single string literal payload, e.g. [%html {|<h1>Title</h1>|}]
+    ### ax_html_type_item
+    File "ax_html_type_item.ml", line 1, characters 8-28:
+    1 | let x = [%html type t = int];;
+                ^^^^^^^^^^^^^^^^^^^^
+    Error: [%html] expects a single string literal payload, e.g. [%html {|<h1>Title</h1>|}]
+    ### ax_html_unclosed
+    File "ax_html_unclosed.ml", line 1, characters 8-26:
+    1 | let x = [%html {|<div>x|}];;
+                ^^^^^^^^^^^^^^^^^^
+    Error: [%html] unclosed tag <div>
+    ### ax_html_mismatch
+    File "ax_html_mismatch.ml", line 1, characters 8-32:
+    1 | let x = [%html {|<div></span>|}];;
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%html] mismatched closing tag </span> (expected </div>)
+    ### ax_html_multiroot
+    File "ax_html_multiroot.ml", line 1, characters 8-29:
+    1 | let x = [%html {|a<b>x</b>|}];;
+                ^^^^^^^^^^^^^^^^^^^^^
+    Error: [%html] markup must have exactly one root node
+    ### ax_html_bad_attr
+    File "ax_html_bad_attr.ml", line 1, characters 8-40:
+    1 | let x = [%html {|<div class=x>y</div>|}];;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%html] attribute [class] needs a quoted value
+    ### ax_html_comment
+    File "ax_html_comment.ml", line 1, characters 8-42:
+    1 | let x = [%html {|<div><!-- c -->x</div>|}];;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%html] comments and declarations are not supported
+    |xxx}]
 ;;
 
 module Pages = struct
@@ -571,4 +636,34 @@ let%expect_test "ax.attr chains attributes" =
   in
   print_endline (Ax_ui.render node);
   [%expect {| <div class="card" id="main">body</div> |}]
+;;
+
+let%expect_test "ax.html element with attributes" =
+  let node = [%html {|<h1 class="title" id="main">Title</h1>|}] in
+  print_endline (Ax_ui.render node);
+  [%expect {| <h1 class="title" id="main">Title</h1> |}]
+;;
+
+let%expect_test "ax.html nested elements and text" =
+  let node = [%html {|<div class="card"><span>inner</span>tail</div>|}] in
+  print_endline (Ax_ui.render node);
+  [%expect {| <div class="card"><span>inner</span>tail</div> |}]
+;;
+
+let%expect_test "ax.html decodes entities in text" =
+  let node = [%html {|<p>Fish &amp; Chips &lt;ok&gt; &#39;hi&#39;</p>|}] in
+  print_endline (Ax_ui.render node);
+  [%expect {| <p>Fish &amp; Chips &lt;ok&gt; 'hi'</p> |}]
+;;
+
+let%expect_test "ax.html single-quoted attrs and self-closing" =
+  let node = [%html {|<div data-x='1'><hr/></div>|}] in
+  print_endline (Ax_ui.render node);
+  [%expect {| <div data-x="1"><hr></hr></div> |}]
+;;
+
+let%expect_test "ax.html text-only payload" =
+  let node = [%html {|hello &lt;world&gt;|}] in
+  print_endline (Ax_ui.render node);
+  [%expect {| hello &lt;world&gt; |}]
 ;;

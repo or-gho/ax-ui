@@ -129,4 +129,38 @@
     internal assert). The postcondition [assert] verifies the result
     stayed an element. Malformed payloads raise a located error at the
     extension point.
+
+    [%%html] expression extension. Same registration and payload
+    discipline ([PStr] items via [Ast_pattern.(pstr (many __))]),
+    except the single [Pstr_eval] item must be a string *literal*
+    ([Pexp_constant (Pconst_string _)]), e.g.
+    [%%html {|<h1 class="title">Hi</h1>|}]. The literal is parsed at
+    compile time as a small static HTML subset and desugared to
+    ordinary [Ax_ui.el] / [Ax_ui.text] / [Ax_ui.attr] calls:
+
+    - Text becomes [Ax_ui.text] (runtime HTML-escaping preserved);
+      the entities [amp], [lt], [gt], [quot], [apos], and [#39] are
+      decoded at expansion time so [&lt;] round-trips correctly.
+      A literal [<] in text is markup, not text — there is no way to
+      emit a raw [<] except via [&lt;].
+    - [<tag attr="v" ...>children</tag>] becomes [Ax_ui.el tag
+      children] with attributes applied left-to-right via [Ax_ui.attr]
+      (render order matches source order).
+    - [<tag ... />] is a self-closing element with no children.
+    - The payload must have exactly one root node (element or text);
+      comments, doctypes, processing instructions, unquoted attribute
+      values, mismatched/unclosed tags, and stray closing tags are
+      rejected with a located [Location.raise_errorf] at the extension
+      point.
+
+    Generated shape:
+
+    {[ let ax_html_result = <desugared node expr> in
+       assert (Option.is_some/is_none (Ax_ui.tag ax_html_result));
+       ax_html_result ]]}
+
+    The [assert] postcondition checks element-ness for element roots
+    and text-ness for text roots. Because the markup is a compile-time
+    literal, the expansion is pure constants plus [Ax_ui] calls — no
+    payload expressions are evaluated and nothing is captured.
 *)
