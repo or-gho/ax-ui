@@ -33,4 +33,24 @@
     negative [retry_ms], raise [Invalid_argument] before any event is
     produced. A paired [assert] postcondition checks that the stored [data]
     round-trips verbatim.
+
+    [ax_routes] — the [ax.routes] client route-table helper. Applying
+    [[@@deriving ax_routes]] to a non-empty variant whose constructors all
+    carry a [string * string] payload — [(method name, path pattern)] —
+    generates:
+
+    {[ val to_entry : t -> (Ax_types.Method.t * string * t)
+       val route_label : t -> (string, string) result ]}
+
+    [to_entry] converts the payload's method name via
+    [Ax_types.Method.of_string] and returns the constructor itself as the
+    route-table value, so [(method, pattern, route)] triples feed directly
+    into [Ax_ui.routes] and [Ax_ui.route_lookup] yields the typed route
+    constructor on [Matched]. A paired [assert] postcondition verifies the
+    payload identity is preserved. [route_label] delegates to
+    [Ax_ui.route_label], preserving pattern validation.
+
+    Rejected inputs raise located errors: non-variant kinds, empty variants,
+    constructors without exactly a [string * string] payload, type
+    parameters, and multi-declaration groups.
 *)

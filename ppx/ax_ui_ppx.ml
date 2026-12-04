@@ -409,6 +409,169 @@ let sig_sse_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
   sig_decl_sse (single_decl "ax_sse" ctxt tds)
 ;;
 
+(* [@@deriving ax_routes] *)
+
+let route_ctor_name (cd : constructor_declaration) =
+  match cd.pcd_args with
+  | Pcstr_tuple [ m; p ] when is_string_ty m && is_string_ty p -> cd.pcd_name.txt
+  | _ ->
+    AL.raise_errorf
+      ~loc:cd.pcd_loc
+      "[@@deriving ax_routes] constructor [%s] needs payload [string * string] (method \
+       name, path pattern)"
+      cd.pcd_name.txt
+;;
+
+let route_ctors_of_decl (td : type_declaration) =
+  match td.ptype_kind with
+  | Ptype_variant cds when cds <> [] -> List.map route_ctor_name cds
+  | Ptype_variant [] ->
+    AL.raise_errorf ~loc:td.ptype_loc "[@@deriving ax_routes] expects a non-empty variant"
+  | _ -> AL.raise_errorf ~loc:td.ptype_loc "[@@deriving ax_routes] expects a variant type"
+;;
+
+let gen_routes_fns ~loc ctors =
+  let to_entry_cases =
+    List.map
+      (fun cname ->
+         let m_str = mstr "m" loc
+         and p_str = mstr "p" loc in
+         let payload = H.Pat.tuple ~loc [ H.Pat.var ~loc m_str; H.Pat.var ~loc p_str ] in
+         let pat =
+           H.Pat.alias
+             ~loc
+             (H.Pat.construct ~loc (mlid cname loc) (Some payload))
+             (mstr "x" loc)
+         in
+         let m_id = mlid "m" loc
+         and p_id = mlid "p" loc
+         and x_id = mlid "x" loc in
+         let triple =
+           H.Exp.tuple
+             ~loc
+             [ H.Exp.apply
+                 ~loc
+                 (H.Exp.ident ~loc (mpath [ "Ax_types"; "Method"; "of_string" ] loc))
+                 [ Nolabel, H.Exp.ident ~loc m_id ]
+             ; H.Exp.ident ~loc p_id
+             ; H.Exp.ident ~loc x_id
+             ]
+         in
+         let e_pat =
+           H.Pat.tuple
+             ~loc
+             [ H.Pat.var ~loc (mstr "m'" loc)
+             ; H.Pat.var ~loc (mstr "p'" loc)
+             ; H.Pat.var ~loc (mstr "x'" loc)
+             ]
+         in
+         let body =
+           H.Exp.let_
+             ~loc
+             Nonrecursive
+             [ H.Vb.mk ~loc e_pat triple ]
+             (H.Exp.sequence
+                ~loc
+                (H.Exp.assert_
+                   ~loc
+                   (H.Exp.apply
+                      ~loc
+                      (H.Exp.ident ~loc (mlid "==" loc))
+                      [ Nolabel, H.Exp.ident ~loc (mlid "x'" loc)
+                      ; Nolabel, H.Exp.ident ~loc x_id
+                      ]))
+                (H.Exp.tuple
+                   ~loc
+                   [ H.Exp.ident ~loc (mlid "m'" loc)
+                   ; H.Exp.ident ~loc (mlid "p'" loc)
+                   ; H.Exp.ident ~loc (mlid "x'" loc)
+                   ]))
+         in
+         H.Exp.case pat body)
+      ctors
+  in
+  let to_entry = H.Exp.function_ ~loc to_entry_cases in
+  let r_pat = H.Pat.var ~loc (mstr "r" loc) in
+  let r_id = mlid "r" loc in
+  let destructure =
+    H.Pat.tuple
+      ~loc
+      [ H.Pat.var ~loc (mstr "m" loc); H.Pat.var ~loc (mstr "p" loc); H.Pat.any ~loc () ]
+  in
+  let label_body =
+    H.Exp.let_
+      ~loc
+      Nonrecursive
+      [ H.Vb.mk
+          ~loc
+          destructure
+          (H.Exp.apply
+             ~loc
+             (H.Exp.ident ~loc (mlid "to_entry" loc))
+             [ Nolabel, H.Exp.ident ~loc r_id ])
+      ]
+      (H.Exp.apply
+         ~loc
+         (H.Exp.ident ~loc (mpath [ "Ax_ui"; "route_label" ] loc))
+         [ Nolabel, H.Exp.ident ~loc (mlid "m" loc)
+         ; Nolabel, H.Exp.ident ~loc (mlid "p" loc)
+         ])
+  in
+  let route_label = H.Exp.fun_ ~loc Nolabel None r_pat label_body in
+  to_entry, route_label
+;;
+
+let str_decl_routes td =
+  let loc = td.ptype_loc in
+  if td.ptype_params <> []
+  then AL.raise_errorf ~loc "[@@deriving ax_routes] does not support type parameters"
+  else (
+    let ctors = route_ctors_of_decl td in
+    let to_entry, route_label = gen_routes_fns ~loc ctors in
+    [ H.Str.value
+        ~loc
+        Nonrecursive
+        [ H.Vb.mk ~loc (H.Pat.var ~loc (mstr "to_entry" loc)) to_entry ]
+    ; H.Str.value
+        ~loc
+        Nonrecursive
+        [ H.Vb.mk ~loc (H.Pat.var ~loc (mstr "route_label" loc)) route_label ]
+    ])
+;;
+
+let sig_decl_routes td =
+  let loc = td.ptype_loc in
+  let name = mlid td.ptype_name.txt loc in
+  let t_ty = H.Typ.constr ~loc name [] in
+  let method_ty = H.Typ.constr ~loc (mpath [ "Ax_types"; "Method"; "t" ] loc) [] in
+  let str_ty = H.Typ.constr ~loc (mlid "string" loc) [] in
+  let entry_ty = H.Typ.tuple ~loc [ method_ty; str_ty; t_ty ] in
+  let res_ty = H.Typ.constr ~loc (mlid "result" loc) [ str_ty; str_ty ] in
+  [ H.Sig.value
+      ~loc
+      (H.Val.mk ~loc (mstr "to_entry" loc) (H.Typ.arrow ~loc Nolabel t_ty entry_ty))
+  ; H.Sig.value
+      ~loc
+      (H.Val.mk ~loc (mstr "route_label" loc) (H.Typ.arrow ~loc Nolabel t_ty res_ty))
+  ]
+;;
+
+let str_routes_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
+  str_decl_routes (single_decl "ax_routes" ctxt tds)
+;;
+
+let sig_routes_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
+  sig_decl_routes (single_decl "ax_routes" ctxt tds)
+;;
+
+let () =
+  ignore
+    (Deriving.add
+       ~str_type_decl:(Deriving.Generator.V2.make_noarg str_routes_gen)
+       ~sig_type_decl:(Deriving.Generator.V2.make_noarg sig_routes_gen)
+       "ax_routes")
+;;
+
 let () =
   ignore
     (Deriving.add

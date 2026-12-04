@@ -284,6 +284,12 @@ let%expect_test "derivers reject invalid declarations" =
     ; "ax_sse_no_data", "type t = { event : string option } [@@deriving ax_sse]\n"
     ; ( "ax_sse_bad_field"
       , "type t = { data : string; retry_ms : string } [@@deriving ax_sse]\n" )
+    ; "ax_routes_nonvariant", "type t = { x : string } [@@deriving ax_routes]\n"
+    ; "ax_routes_const_ctor", "type t = A | B [@@deriving ax_routes]\n"
+    ; "ax_routes_bad_payload", "type t = A of int * string [@@deriving ax_routes]\n"
+    ; "ax_routes_arity", "type t = A of string [@@deriving ax_routes]\n"
+    ; ( "ax_routes_record_payload"
+      , "type t = A of { m : string; p : string } [@@deriving ax_routes]\n" )
     ]
   in
   List.iter
@@ -333,5 +339,122 @@ let%expect_test "derivers reject invalid declarations" =
     1 | type t = { data : string; retry_ms : string } [@@deriving ax_sse]
                                   ^^^^^^^^^^^^^^^^^
     Error: [@deriving ax_sse] field [retry_ms] needs type [string], [string option], [int], or [int option]; [data : string] is required and [event]/[id] take string types while [retry_ms] takes int types
+    ### ax_routes_nonvariant
+    File "ax_routes_nonvariant.ml", line 1, characters 0-46:
+    1 | type t = { x : string } [@@deriving ax_routes]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_routes] expects a variant type
+    ### ax_routes_const_ctor
+    File "ax_routes_const_ctor.ml", line 1, characters 9-10:
+    1 | type t = A | B [@@deriving ax_routes]
+                 ^
+    Error: [@deriving ax_routes] constructor [A] needs payload [string * string] (method name, path pattern)
+    ### ax_routes_bad_payload
+    File "ax_routes_bad_payload.ml", line 1, characters 9-26:
+    1 | type t = A of int * string [@@deriving ax_routes]
+                 ^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_routes] constructor [A] needs payload [string * string] (method name, path pattern)
+    ### ax_routes_arity
+    File "ax_routes_arity.ml", line 1, characters 9-20:
+    1 | type t = A of string [@@deriving ax_routes]
+                 ^^^^^^^^^^^
+    Error: [@deriving ax_routes] constructor [A] needs payload [string * string] (method name, path pattern)
+    ### ax_routes_record_payload
+    File "ax_routes_record_payload.ml", line 1, characters 9-40:
+    1 | type t = A of { m : string; p : string } [@@deriving ax_routes]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_routes] constructor [A] needs payload [string * string] (method name, path pattern)
     |}]
+;;
+
+module Pages = struct
+  type route =
+    | Home of string * string
+    | User of string * string
+    | Create of string * string
+  [@@deriving ax_routes]
+end
+
+let route_name = function
+  | Pages.Home _ -> "home"
+  | Pages.User _ -> "user"
+  | Pages.Create _ -> "create"
+;;
+
+let show_entry (m, p, r) =
+  Printf.sprintf "%s %s -> %s" (Ax_types.Method.to_string m) p (route_name r)
+;;
+
+let show_lookup = function
+  | Ax_ui.Matched (route, params) ->
+    Printf.sprintf
+      "Matched[%s id=%s]"
+      (route_name route)
+      (match Ax_router.Params.get params "id" with
+       | Some s -> s
+       | None -> "-")
+  | Ax_ui.No_route -> "No_route"
+  | Ax_ui.Method_not_allowed _ -> "Method_not_allowed"
+;;
+
+let%expect_test "ax_routes to_entry and route_label" =
+  print_endline (show_entry (Pages.to_entry (Pages.User ("GET", "/users/:id"))));
+  (match Pages.route_label (Pages.User ("GET", "/users/:id")) with
+   | Ok s -> print_endline ("label=" ^ s)
+   | Error e -> print_endline ("label_err=" ^ e));
+  (match Pages.route_label (Pages.Home ("GET", "no-slash")) with
+   | Ok s -> print_endline ("bad=" ^ s)
+   | Error e -> print_endline ("bad_err=" ^ e));
+  [%expect
+    {|
+    GET /users/:id -> user
+    label=GET /users/:id
+    bad_err=pattern must start with '/'
+    |}]
+;;
+
+let%expect_test "ax_routes feeds Ax_ui.routes table" =
+  let tbl =
+    match
+      Ax_ui.routes
+        (List.map
+           Pages.to_entry
+           [ Pages.Home ("GET", "/")
+           ; Pages.User ("GET", "/users/:id")
+           ; Pages.Create ("POST", "/users")
+           ])
+    with
+    | Ok t -> t
+    | Error e -> failwith e
+  in
+  print_endline (show_lookup (Ax_ui.route_lookup tbl Ax_types.Method.Get "/users/42"));
+  print_endline (show_lookup (Ax_ui.route_lookup tbl Ax_types.Method.Post "/users"));
+  print_endline (show_lookup (Ax_ui.route_lookup tbl Ax_types.Method.Get "/nope"));
+  [%expect
+    {|
+    Matched[user id=42]
+    Matched[create id=-]
+    No_route
+    |}]
+;;
+
+module type Routes_sig = sig
+  type route =
+    | Home of string * string
+    | User of string * string
+  [@@deriving ax_routes]
+end
+
+module Routes_impl : Routes_sig = struct
+  type route =
+    | Home of string * string
+    | User of string * string
+  [@@deriving ax_routes]
+end
+
+let%expect_test "ax_routes signature context emits helpers" =
+  let entry = Routes_impl.to_entry (Routes_impl.User ("GET", "/u/:id")) in
+  let m, p, _ = entry in
+  print_endline (Printf.sprintf "%s %s" (Ax_types.Method.to_string m) p);
+  [%expect {| GET /u/:id |}]
 ;;
