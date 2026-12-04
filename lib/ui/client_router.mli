@@ -32,6 +32,27 @@ val request : 'a t -> (Ax_types.Method.t * string) Signal.t
     [Ax_ui.route_lookup routes m p] for the current [(m, p)]. *)
 val current : 'a t -> 'a Ax_ui.route_result Signal.t
 
+(** [path r] returns a derived signal holding the path component of
+    the current request — the [string] half of [request r]. Built once
+    at [create] and shared across calls, so it is safe to hand to
+    renderers or subscribe to directly (unlike a fresh [Signal.map]
+    per call, which would accumulate listeners).
+
+    Postcondition: at every quiescent point, [Signal.get (path r) =
+    snd (Signal.get (request r))]. Like [current], the result is
+    read-only — do not [Signal.set] it directly. *)
+val path : 'a t -> string Signal.t
+
+(** [http_method r] returns a derived signal holding the method
+    component of the current request — the [Ax_types.Method.t] half
+    of [request r]. Built once at [create] and shared across calls.
+    Named [http_method] because [method] is an OCaml keyword.
+
+    Postcondition: at every quiescent point, [Signal.get
+    (http_method r) = fst (Signal.get (request r))]. Like [current],
+    the result is read-only — do not [Signal.set] it directly. *)
+val http_method : 'a t -> Ax_types.Method.t Signal.t
+
 (** [navigate meth path r] sets the router's request to [(meth, path)]
     via [Signal.set], which propagates to the derived [current] signal
     and all of its subscribers/maps. The previous request is pushed

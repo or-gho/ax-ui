@@ -1011,6 +1011,39 @@ let%expect_test "client_router replace bypasses history recording" =
     |}]
 ;;
 
+let%expect_test "client_router path and method project request" =
+  let tbl =
+    Ax_ui.routes [ Ax_types.Method.Get, "/a", `A; Ax_types.Method.Get, "/b", `B ]
+    |> Result.get_ok
+  in
+  let router = Client_router.create tbl Ax_types.Method.Get "/a" in
+  let path_sig = Client_router.path router in
+  let method_sig = Client_router.http_method router in
+  let show tag =
+    Printf.printf
+      "%s: %s %s\n"
+      tag
+      (Ax_types.Method.to_string (Signal.get method_sig))
+      (Signal.get path_sig)
+  in
+  Printf.printf "shared=%b\n" (path_sig == Client_router.path router);
+  show "init";
+  router |> Client_router.navigate Ax_types.Method.Get "/b";
+  show "get_b";
+  router |> Client_router.navigate Ax_types.Method.Post "/a";
+  show "post_a";
+  Client_router.back router;
+  show "back";
+  [%expect
+    {|
+    shared=true
+    init: GET /a
+    get_b: GET /b
+    post_a: POST /a
+    back: GET /b
+    |}]
+;;
+
 let%expect_test "client_router can_go_*_signal track history reactively" =
   let tbl =
     Ax_ui.routes

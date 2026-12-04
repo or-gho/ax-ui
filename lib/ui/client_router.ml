@@ -1,6 +1,8 @@
 type 'a t =
   { request : (Ax_types.Method.t * string) Signal.t
   ; current : 'a Ax_ui.route_result Signal.t
+  ; path_sig : string Signal.t
+  ; method_sig : Ax_types.Method.t Signal.t
   ; history : int Signal.t
   ; mutable back_ok : bool Signal.t
   ; mutable fwd_ok : bool Signal.t
@@ -11,10 +13,14 @@ type 'a t =
 let create routes meth path =
   let request = Signal.make (meth, path) in
   let current = Signal.map (fun (m, p) -> Ax_ui.route_lookup routes m p) request in
+  let path_sig = Signal.map snd request in
+  let method_sig = Signal.map fst request in
   let history = Signal.make 0 in
   let r =
     { request
     ; current
+    ; path_sig
+    ; method_sig
     ; history
     ; back_ok = Signal.make false
     ; fwd_ok = Signal.make false
@@ -29,6 +35,8 @@ let create routes meth path =
 
 let request r = r.request
 let current r = r.current
+let path r = r.path_sig
+let http_method r = r.method_sig
 let bump_history r = Signal.update (fun n -> n + 1) r.history
 
 let navigate meth path r =
