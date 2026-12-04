@@ -149,6 +149,46 @@ solo
 |}]
 ;;
 
+let%expect_test "leaves collects childless nodes in pre-order" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el "span" []
+      ; Ax_ui.el "section" [ Ax_ui.el "b" [ Ax_ui.text "x" ]; Ax_ui.text "y" ]
+      ]
+  in
+  let show n =
+    match Ax_ui.tag n with
+    | Some t -> Printf.printf "el:%s" t
+    | None -> Printf.printf "text:%s" (Ax_ui.inner_text n)
+  in
+  List.iter
+    (fun n ->
+       show n;
+       print_string " ")
+    (Ax_ui.leaves tree);
+  print_newline ();
+  List.iter
+    (fun n ->
+       show n;
+       print_string " ")
+    (Ax_ui.leaves (Ax_ui.text "solo"));
+  print_newline ();
+  List.iter
+    (fun n ->
+       show n;
+       print_string " ")
+    (Ax_ui.leaves (Ax_ui.el "hr" []));
+  print_newline ();
+  [%expect
+    {|
+    text:a el:span text:x text:y
+    text:solo
+    el:hr
+    |}]
+;;
+
 let%expect_test "tag and is_el on text and element" =
   let show name n =
     Printf.printf

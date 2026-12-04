@@ -90,6 +90,18 @@ val render : node -> string
     (possibly empty) list, so no assertion is needed. *)
 val children : node -> node list
 
+(** [leaves node] returns every leaf of [node]'s tree in pre-order —
+    the [Text] nodes and childless [El] nodes, left to right. A leaf
+    is any node whose [children] is empty, so a lone [Text] or an [El]
+    with no children yields a singleton list. Complements [children]
+    (one level) and [inner_text] (text content only).
+
+    Postcondition: [leaves node] contains exactly the nodes [n] in the
+    pre-order traversal of [node] for which [children n = []], in
+    that same order; every element of the result satisfies
+    [children n = []]. *)
+val leaves : node -> node list
+
 (** [set_children cs node] replaces the child list of [node] with [cs],
     preserving the element's tag and attributes (in application
     order). [Text] nodes have no children and are returned unchanged.

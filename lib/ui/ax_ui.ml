@@ -29,6 +29,12 @@ let children node =
   | Ax_html.El (_, _, cs) -> cs
 ;;
 
+let rec leaves node =
+  match children node with
+  | [] -> [ node ]
+  | cs -> List.concat_map leaves cs
+;;
+
 let set_children new_children node =
   match node with
   | Ax_html.Text _ -> node
