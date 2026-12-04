@@ -309,6 +309,18 @@ val text_of : node -> string option
     [inner_text (text s) = s] and [inner_text (el t a []) = ""]. *)
 val inner_text : node -> string
 
+(** [inner_html node] returns the rendered markup of [node]'s content
+    without the node's own wrapper — the DOM [innerHTML]-style
+    projection. For an [El], it is the concatenation of [render] over
+    its children (tags, attributes, and escaping all preserved); for
+    a [Text] node it is [render node] itself, i.e. the escaped payload.
+
+    Postcondition: [inner_html (el t a cs) = String.concat ""
+    (List.map render cs)]; [inner_html (text s) = render (text s)].
+    Contrast with [render], which includes the element's own tags and
+    attributes. *)
+val inner_html : node -> string
+
 (** [with_style style node] attaches the [Ax_style] payload [style] to
     element [node] as its corresponding attribute(s) — [class] and/or
     [style] per [Ax_style.attrs] — preserving attribute application

@@ -200,6 +200,12 @@ let inner_text node =
   |> String.concat ""
 ;;
 
+let inner_html node =
+  match node with
+  | Ax_html.Text _ -> render node
+  | Ax_html.El (_, _, children) -> String.concat "" (List.map render children)
+;;
+
 let attrs node =
   match node with
   | Ax_html.Text _ -> []

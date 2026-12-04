@@ -209,6 +209,24 @@ let%expect_test "inner_text concatenates text payloads in document order" =
     |}]
 ;;
 
+let%expect_test "inner_html renders children markup without wrapper" =
+  let tree =
+    Ax_ui.el "div" [ Ax_ui.el "p" [ Ax_ui.text "a<&>" ]; Ax_ui.text "tail" ]
+    |> Ax_ui.attr "id" "x"
+  in
+  Printf.printf "el=[%s]\n" (Ax_ui.inner_html tree);
+  Printf.printf "full=[%s]\n" (Ax_ui.render tree);
+  Printf.printf "text=[%s]\n" (Ax_ui.inner_html (Ax_ui.text "x<y"));
+  Printf.printf "empty=[%s]\n" (Ax_ui.inner_html (Ax_ui.el "br" []));
+  [%expect
+    {|
+    el=[<p>a&lt;&amp;&gt;</p>tail]
+    full=[<div id="x"><p>a&lt;&amp;&gt;</p>tail</div>]
+    text=[x&lt;y]
+    empty=[]
+    |}]
+;;
+
 let%expect_test "is_el usable inside map for conditional transform" =
   let tree = Ax_ui.el "ul" [ Ax_ui.el "li" [ Ax_ui.text "a" ]; Ax_ui.text "orphan" ] in
   let mark_els =
