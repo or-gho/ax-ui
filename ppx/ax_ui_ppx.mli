@@ -1,6 +1,6 @@
 (** Build-time PPX plugin for [ax-ui].
 
-    Registers two type derivers via [Ppxlib.Deriving.add] with
+    Registers three type derivers via [Ppxlib.Deriving.add] with
     [Ppxlib.Deriving.Generator.V2.make_noarg] generators (both structure and
     signature contexts).
 
