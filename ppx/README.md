@@ -3,11 +3,11 @@
 This directory holds the syntactic-extension phase of `ax-ui`. All three
 Stage-1 derivers — `[@@deriving ax_query]`, `[@@deriving ax_sse]`, and
 `[@@deriving ax_routes]` — plus the Stage-2 expression extensions
-`[%ax.el]`, `[%ax.text]`, `[%ax.attr]`, and `[%html {| ... |}]` are
-implemented in `ax_ui_ppx.ml` with `ppx_expect` snapshots (including
-compile-error rejection cases) in `test/`; further Stage-2
-`[% ... ]` extensions remain scoped below so implementation slices
-stay small and the acyclic DAG is preserved.
+`[%ax.el]`, `[%ax.text]`, `[%ax.attr]`, `[%html {| ... |}]`, and
+`[%ax.styled]` are implemented in `ax_ui_ppx.ml` with `ppx_expect`
+snapshots (including compile-error rejection cases) in `test/`; further
+Stage-2 `[% ... ]` extensions remain scoped below so implementation
+slices stay small and the acyclic DAG is preserved.
 Authoring mechanics (ppxlib derivers, extension nodes, airlock
 checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
 
@@ -393,6 +393,43 @@ doctypes, and processing instructions — all snapshot-covered.
 children attrs]` takes arbitrary expressions evaluated once, in
 order), the typed extensions remain the right tool; `[%html]` is the
 ergonomic literal form for the common all-static case.
+
+### Implemented: `[%ax.styled style node]`
+
+Same `Extension.V3.declare "ax.styled"` + `Driver.register_transformation`
+registration and `pstr (many __)` payload discipline: exactly one
+attribute-free `Pstr_eval` item whose expression is an application
+spine of exactly two unlabeled items:
+
+```ocaml
+[%ax.styled (Ax_style.class_ "btn") [%ax.el "button" [Ax_ui.text "Hi"] []]]
+```
+
+expands to:
+
+```ocaml
+let ax_styled_s = (Ax_style.class_ "btn") in
+let ax_styled_n = [%ax.el "button" [Ax_ui.text "Hi"] []] in
+assert (Ax_ui.is_el ax_styled_n);
+let ax_styled_result = Ax_ui.with_style ax_styled_s ax_styled_n in
+assert (Option.is_some (Ax_ui.tag ax_styled_result));
+ax_styled_result
+```
+
+Both payloads are **real OCaml expressions** — `style` must evaluate
+to an `Ax_style.t` (`Ax_style.class_`/`classes`/`style`, or any
+computed `Ax_style.t`) and `node` to an `Ax_ui.node`, enforced by
+ordinary type checking against `Ax_ui.with_style`'s signature; unlike
+`[%html]`'s string literal, sub-expressions stay fully visible to the
+typechecker and `ocamllsp`. The **precondition**
+`assert (Ax_ui.is_el ax_styled_n)` encodes `with_style`'s
+element-only contract (styling a `Text` node is a violation, matching
+`Ax_html.attr`); the **postcondition** `assert` verifies the result
+stayed an element. `with_style` appends the `class`/`style`
+attribute, preserving existing attributes. Arity ≠ 2, labeled
+arguments, and non-evaluation/multi-item payloads raise a located
+`Location.raise_errorf` — snapshot-covered. Composes with every other
+extension (`[%ax.styled s [%html {|...|}]]` is snapshot-verified).
 
 ### Remaining Stage-2 candidates (names provisional)
 
