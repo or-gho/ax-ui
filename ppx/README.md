@@ -2,11 +2,12 @@
 
 This directory holds the syntactic-extension phase of `ax-ui`. All three
 Stage-1 derivers — `[@@deriving ax_query]`, `[@@deriving ax_sse]`, and
-`[@@deriving ax_routes]` — plus the first Stage-2 extension,
-`[%ax.el]`, are implemented in `ax_ui_ppx.ml` with `ppx_expect`
-snapshots (including compile-error rejection cases) in `test/`; further
-Stage-2 `[% ... ]` extensions remain scoped below so implementation
-slices stay small and the acyclic DAG is preserved.
+`[@@deriving ax_routes]` — plus the Stage-2 expression extensions
+`[%ax.el]`, `[%ax.text]`, and `[%ax.attr]` are implemented in
+`ax_ui_ppx.ml` with `ppx_expect` snapshots (including compile-error
+rejection cases) in `test/`; further Stage-2 `[% ... ]` extensions
+remain scoped below so implementation slices stay small and the
+acyclic DAG is preserved.
 Authoring mechanics (ppxlib derivers, extension nodes, airlock
 checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
 
@@ -243,10 +244,12 @@ Goal: desugar view syntax into `Ax_ui.node` values consumed by
 
 Registered via `Ppxlib.Extension.V3.declare "ax.el"
 Extension.Context.expression` with an
-`Ast_pattern.single_expr_payload` matcher, wired in through
-`Driver.register_transformation` (`Context_free.Rule.extension`) —
-the same driver that carries the Stage-1 derivers. The payload is a
-single expression application spine of exactly three unlabeled items:
+`Ast_pattern.(pstr (many __))` payload matcher — the payload parses as
+`PStr` structure items, and the expander requires exactly one
+attribute-free `Pstr_eval` item — wired in through
+`Driver.register_transformation` (`Context_free.Rule.extension`), the
+same driver that carries the Stage-1 derivers. The expression must be
+an application spine of exactly three unlabeled items:
 
 ```ocaml
 [%ax.el "h1" [Ax_ui.text "Title"] [("class", "title")]]
@@ -275,11 +278,74 @@ Type airlock is delegated to ordinary type checking: `tag` must be a
 directly, so mistyped payloads fail at compile time with standard
 errors. The `assert` postcondition verifies the attribute fold
 preserved element-ness (`Ax_ui.tag` stays `Some _`). Malformed
-payloads — non-application expressions, arities other than three, or
-labeled arguments — raise a located `Location.raise_errorf` at the
-extension point (snapshot-covered for 0/1/4 args and labeled args).
-Note the payload is the application-spine form `[%ax.el a b c]`;
-`;;`-separated payload items parse differently and are rejected.
+payloads — non-evaluation items, multiple items, non-application
+expressions, wrong item counts, or labeled arguments — raise a
+located `Location.raise_errorf` at the extension point (snapshot-
+covered for 0/1/4 args, labeled args, and `type` payloads). Note the
+payload is the application-spine form `[%ax.el a b c]`;
+`;;`-separated payload items produce multiple `Pstr_eval` items and
+are rejected.
+
+### Implemented: `[%ax.text s]`
+
+Same registration mechanism (`Extension.V3.declare "ax.text"` +
+`Driver.register_transformation`) and the same `pstr (many __)`
+payload discipline: exactly one attribute-free `Pstr_eval` item.
+
+```ocaml
+[%ax.text "plain & <b>not markup</b>"]
+```
+
+expands to:
+
+```ocaml
+let ax_text_s = "plain & <b>not markup</b>" in
+let ax_text_result = Ax_ui.text ax_text_s in
+assert (Option.is_none (Ax_ui.tag ax_text_result));
+ax_text_result
+```
+
+The payload must evaluate to a `string` — enforced by ordinary type
+checking against `Ax_ui.text` (HTML escaping is `Ax_ui.text`'s job;
+snapshots verify `&lt;b&gt;` → `&amp;lt;b&amp;gt;`). The `assert`
+postcondition verifies the result is a non-element node (`Ax_ui.tag`
+is `None`; `Ax_ui.node` is only `Text` or `El`). Zero/multiple
+payload items and non-evaluation items (`type`/`module` declarations)
+raise a located `Location.raise_errorf` — snapshot-covered.
+
+### Implemented: `[%ax.attr key value node]`
+
+Same registration and payload discipline. The payload is an
+application spine of exactly three unlabeled expressions:
+
+```ocaml
+[%ax.attr "class" "btn" [%ax.el "button" [Ax_ui.text "Hi"] []]]
+```
+
+expands to:
+
+```ocaml
+let ax_attr_k = "class" in
+let ax_attr_v = "btn" in
+let ax_attr_n = [%ax.el "button" [Ax_ui.text "Hi"] []] in
+assert (Ax_ui.is_el ax_attr_n);
+let ax_attr_result = Ax_ui.attr ax_attr_k ax_attr_v ax_attr_n in
+assert (Option.is_some (Ax_ui.tag ax_attr_result));
+ax_attr_result
+```
+
+`key`/`value` must be `string`s and `node` an `Ax_ui.node` —
+enforced by ordinary type checking against `Ax_ui.attr`. The
+**precondition** `assert (Ax_ui.is_el ax_attr_n)` encodes
+`Ax_html.attr`'s contract that `attr` on a `Text` node is a
+violation; it fires before `Ax_ui.attr`'s own internal assert with a
+clearer call-site location. The non-blank-key check stays delegated
+to `Ax_html.attr`'s `String.trim` assert. The **postcondition**
+`assert` verifies the result stayed an element. Arity ≠ 3, labeled
+arguments, and non-evaluation/multi-item payloads raise a located
+`Location.raise_errorf` — snapshot-covered (note: a *leading*
+`~label:` argument is a parse-level syntax error, so mid-spine labels
+are used in the rejection fixtures).
 
 ### Remaining Stage-2 candidates (names provisional)
 
