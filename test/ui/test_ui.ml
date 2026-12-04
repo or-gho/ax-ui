@@ -996,6 +996,7 @@ let%expect_test "client_router matched projects route_result to option" =
   in
   let router = Client_router.create tbl Ax_types.Method.Get "/" in
   let m = Client_router.matched router in
+  Printf.printf "shared=%b\n" (m == Client_router.matched router);
   let show tag =
     Printf.printf
       "%s=%s\n"
@@ -1015,6 +1016,7 @@ let%expect_test "client_router matched projects route_result to option" =
   show "mna";
   [%expect
     {|
+    shared=true
     init=home
     user=user
     miss=none

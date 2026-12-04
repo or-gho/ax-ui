@@ -4,6 +4,7 @@ type 'a t =
   ; path_sig : string Signal.t
   ; method_sig : Ax_types.Method.t Signal.t
   ; params_sig : Ax_router.Params.t Signal.t
+  ; matched_sig : 'a option Signal.t
   ; history : int Signal.t
   ; mutable back_ok : bool Signal.t
   ; mutable fwd_ok : bool Signal.t
@@ -23,6 +24,13 @@ let create routes meth path =
         | Ax_ui.No_route | Ax_ui.Method_not_allowed _ -> Ax_router.Params.empty)
       current
   in
+  let matched_sig =
+    Signal.map
+      (function
+        | Ax_ui.Matched (v, _) -> Some v
+        | Ax_ui.No_route | Ax_ui.Method_not_allowed _ -> None)
+      current
+  in
   let history = Signal.make 0 in
   let r =
     { request
@@ -30,6 +38,7 @@ let create routes meth path =
     ; path_sig
     ; method_sig
     ; params_sig
+    ; matched_sig
     ; history
     ; back_ok = Signal.make false
     ; fwd_ok = Signal.make false
@@ -81,12 +90,5 @@ let forward r =
     Signal.set r.request (m, p)
 ;;
 
-let matched r =
-  Signal.map
-    (function
-      | Ax_ui.Matched (v, _) -> Some v
-      | Ax_ui.No_route | Ax_ui.Method_not_allowed _ -> None)
-    r.current
-;;
-
+let matched r = r.matched_sig
 let params r = r.params_sig

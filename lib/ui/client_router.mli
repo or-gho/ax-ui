@@ -140,7 +140,10 @@ val forward : 'a t -> unit
     [Ax_ui.No_route] and [Ax_ui.Method_not_allowed]. It is the
     value-only projection of [current] — useful for rendering the
     matched page value without matching on the full
-    [Ax_ui.route_result] at every read.
+    [Ax_ui.route_result] at every read. Built once at [create] and
+    shared across calls, like [path], [http_method], and [params] —
+    repeated calls return the same signal, so subscribing or mapping
+    over it does not accumulate listeners.
 
     Postcondition: at every quiescent point,
     [Signal.get (matched r) = (match Signal.get (current r) with
