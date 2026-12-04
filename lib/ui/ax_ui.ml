@@ -240,6 +240,13 @@ let attrs node =
 
 let get_attr name node = List.assoc_opt name (attrs node)
 
+let has_class name node =
+  let is_token cls =
+    cls |> String.split_on_char ' ' |> List.exists (fun t -> t <> "" && t = name)
+  in
+  List.exists (fun (n, v) -> n = "class" && is_token v) (attrs node)
+;;
+
 let route_label meth pattern =
   match Ax_router.Path_pattern.compile pattern with
   | Error e -> Error e

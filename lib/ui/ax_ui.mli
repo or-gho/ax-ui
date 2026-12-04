@@ -275,6 +275,22 @@ val attrs : node -> (string * string) list
     named [n]; [None] means no attribute is named [n]. *)
 val get_attr : string -> node -> string option
 
+(** [has_class name node] reports whether any of [node]'s [class]
+    attribute values contains the token [name] — the read-side
+    counterpart of [with_style]/[attr "class" ...]. Because [attr]
+    appends rather than merges, a node can carry several [class]
+    pairs (e.g. a base class plus a [with_style] layer); a token match
+    in ANY of them returns [true]. Each value is split on ASCII
+    spaces into tokens (empty tokens from repeated spaces are
+    ignored); [name] containing a space can never match.
+
+    Postcondition: [has_class name node = true] implies some
+    [("class", cls)] pair in [attrs node] has [name] among [cls]'s
+    space-separated tokens; [false] covers [Text] nodes, a missing
+    [class] attribute, and non-member names — all total, no failure
+    cases. *)
+val has_class : string -> node -> bool
+
 (** [route_label method pattern] validates [pattern] as an
     [Ax_router.Path_pattern] and, on success, returns its canonical
     display form [METHOD pattern] (e.g. [GET /users/:id]) for UI route

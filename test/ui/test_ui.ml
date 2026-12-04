@@ -661,6 +661,28 @@ let%expect_test "get_attr reads first matching attribute" =
     |}]
 ;;
 
+let%expect_test "has_class checks class attribute tokens" =
+  let el = Ax_ui.el "div" [] |> Ax_ui.attr "class" "box  active" in
+  let styled = Ax_ui.with_style (Ax_style.class_ "card") el in
+  let show name n = Printf.printf "%s=%b\n" name (Ax_ui.has_class name n) in
+  List.iter (show "box") [ el ];
+  List.iter (show "active") [ el ];
+  List.iter (show "card") [ styled ];
+  List.iter (show "missing") [ el ];
+  List.iter (show "") [ el ];
+  List.iter (show "box") [ Ax_ui.text "x"; Ax_ui.el "hr" [] ];
+  [%expect
+    {|
+    box=true
+    active=true
+    card=true
+    missing=false
+    =false
+    box=false
+    box=false
+    |}]
+;;
+
 let%expect_test "route_label validates pattern and formats method" =
   print_endline
     (match Ax_ui.route_label Ax_types.Method.Get "/users/:id" with
