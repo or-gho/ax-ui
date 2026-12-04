@@ -3,11 +3,11 @@
 This directory holds the syntactic-extension phase of `ax-ui`. All three
 Stage-1 derivers — `[@@deriving ax_query]`, `[@@deriving ax_sse]`, and
 `[@@deriving ax_routes]` — plus the Stage-2 expression extensions
-`[%ax.el]`, `[%ax.text]`, and `[%ax.attr]` are implemented in
-`ax_ui_ppx.ml` with `ppx_expect` snapshots (including compile-error
-rejection cases) in `test/`; further Stage-2 `[% ... ]` extensions
-remain scoped below so implementation slices stay small and the
-acyclic DAG is preserved.
+`[%ax.el]`, `[%ax.text]`, `[%ax.attr]`, and `[%html {| ... |}]` are
+implemented in `ax_ui_ppx.ml` with `ppx_expect` snapshots (including
+compile-error rejection cases) in `test/`; further Stage-2
+`[% ... ]` extensions remain scoped below so implementation slices
+stay small and the acyclic DAG is preserved.
 Authoring mechanics (ppxlib derivers, extension nodes, airlock
 checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
 
@@ -347,14 +347,60 @@ arguments, and non-evaluation/multi-item payloads raise a located
 `~label:` argument is a parse-level syntax error, so mid-spine labels
 are used in the rejection fixtures).
 
+### Implemented: `[%html {| ... |}]`
+
+Same `Extension.V3.declare "html"` + `Driver.register_transformation`
+registration and `pstr (many __)` payload discipline, but the single
+`Pstr_eval` item must be a **string literal** (`Pconst_string` —
+`{| ... |}`, `{id| ... |id}`, or `"..."` all qualify). The literal is
+parsed at **compile time** as a small static HTML subset and desugared
+to ordinary `Ax_ui` calls — no payload expressions are evaluated:
+
+```ocaml
+[%html {|<h1 class="title" id="main">Title</h1>|}]
+```
+
+expands (shape) to:
+
+```ocaml
+let ax_html_result =
+  Ax_ui.attr "id" "main"
+    (Ax_ui.attr "class" "title"
+       (Ax_ui.el "h1" [ Ax_ui.text "Title" ] []))
+in
+assert (Option.is_some (Ax_ui.tag ax_html_result));
+ax_html_result
+```
+
+Grammar subset: `<tag attr="v" ...>children</tag>` with attributes in
+single or double quotes applied left-to-right (render order matches
+source order), `<tag ... />` self-closing elements, and text. The
+entities `&amp;` `&lt;` `&gt;` `&quot;` `&apos;` `&#39;` are decoded at
+expansion time so they round-trip correctly through `Ax_ui.text`'s
+runtime escaping; a literal `<` in text is always markup — emit a raw
+`<` only via `&lt;`. The payload must have **exactly one root node**
+(element or text) since `Ax_ui.node` has no fragment form.
+
+Rejections are located `Location.raise_errorf`s at the extension
+point: non-literal payloads (`"a" ^ "b"`, `42`, multiple items, type
+declarations), empty markup, multiple roots, unclosed/mismatched/
+stray tags, malformed attributes, unquoted values, comments,
+doctypes, and processing instructions — all snapshot-covered.
+
+**Trade-off vs. the typed `[%ax.*]` forms:** `[%html]` is for
+*static* markup — compile-time literals only, no interpolation, no
+`Signal` reactivity. When payloads must be computed (`[%ax.el tag
+children attrs]` takes arbitrary expressions evaluated once, in
+order), the typed extensions remain the right tool; `[%html]` is the
+ergonomic literal form for the common all-static case.
+
 ### Remaining Stage-2 candidates (names provisional)
 
-- `[%html| <h1>"Title" </h1> |]`-style quoted payloads →
-  `Ax_ui.el "h1" [Ax_ui.text "Title"]`, with attributes mapping to
-  `Ax_ui.attr key value node` and `Ax_ui.with_style` for style blocks.
-- `[%node| ... |]`-style structured payloads → nested `el`/`text`/
-  `attr` calls; interpolation holes expand to `Signal.map`-friendly
-  `'a -> node` functions so `bind_with` re-renders on signal change.
+- `[%node| ... |]`-style structured payloads with interpolation
+  holes → nested `el`/`text`/`attr` calls; holes expand to
+  `Signal.map`-friendly `'a -> node` functions so `bind_with`
+  re-renders on signal change (the missing dynamic counterpart to
+  `[%html]`'s static literals).
 - `[%route| ... |]`-style payloads → `Client_router`-compatible
   `route_result -> node` functions.
 
