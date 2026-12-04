@@ -70,3 +70,28 @@ let%expect_test "ax_dom unmount and mounts ordering" =
     remount=<p>a3</p>
     |}]
 ;;
+
+let%expect_test "ax_dom update transforms mounted node, no-op when absent" =
+  let doc =
+    Ax_dom.create ()
+    |> Ax_dom.mount "#app" (Ax_html.el "p" [ Ax_html.text "v1" ])
+    |> Ax_dom.mount "#nav" (Ax_html.el "a" [ Ax_html.text "home" ])
+  in
+  let bump = Ax_html.set_attr "data-v" "2" in
+  let doc = Ax_dom.update "#app" bump doc in
+  (match Ax_dom.mounted_html "#app" doc with
+   | Some h -> print_endline h
+   | None -> print_endline "missing");
+  (match Ax_dom.mounted_html "#nav" doc with
+   | Some h -> print_endline h
+   | None -> print_endline "missing");
+  let before = Ax_dom.mounts doc in
+  let doc = Ax_dom.update "#missing" bump doc in
+  Printf.printf "noop=%b\n" (Ax_dom.mounts doc = before);
+  [%expect
+    {|
+      <p data-v="2">v1</p>
+      <a>home</a>
+      noop=true
+    |}]
+;;

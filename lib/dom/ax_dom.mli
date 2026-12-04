@@ -51,3 +51,14 @@ val unmount : string -> doc -> doc
     Postcondition: [List.length (mounts doc)] equals the number of
     distinct mounted targets. *)
 val mounts : doc -> (string * Ax_html.node) list
+
+(** [update target f doc] applies [f] to the node mounted at
+    [target], returning the updated document. Mounts at other targets
+    are preserved untouched. If nothing is mounted at [target], [doc]
+    is returned unchanged (no-op). [target] must be non-blank.
+
+    Precondition: [String.trim target <> ""].
+    Postcondition: when [target] is mounted with node [n], the result
+    mounts [f n] at [target]; when [target] is not mounted, the result
+    equals [doc]. *)
+val update : string -> (Ax_html.node -> Ax_html.node) -> doc -> doc

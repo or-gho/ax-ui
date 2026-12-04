@@ -19,3 +19,8 @@ let unmount target doc =
 ;;
 
 let mounts doc = doc
+
+let update target f doc =
+  assert (String.trim target <> "");
+  List.map (fun (t, n) -> if t = target then t, f n else t, n) doc
+;;
