@@ -268,7 +268,7 @@ let ppx_reject name src =
   let ic = open_in err in
   let s = really_input_string ic (in_channel_length ic) in
   close_in ic;
-  assert (s <> "");
+  if s = "" then failwith ("ppx_reject: empty stderr for " ^ name);
   print_string s
 ;;
 
@@ -294,6 +294,10 @@ let%expect_test "derivers reject invalid declarations" =
     ; "ax_el_one_arg", "let x = [%ax.el \"h1\" []];;\n"
     ; "ax_el_four_args", "let x = [%ax.el \"h1\" [] [] []];;\n"
     ; "ax_el_labeled", "let x = [%ax.el \"h1\" ~a:1 []];;\n"
+    ; "ax_text_empty", "let x = [%ax.text];;\n"
+    ; "ax_text_two_items", "let x = [%ax.text \"a\";; \"b\"];;\n"
+    ; "ax_el_type_item", "let x = [%ax.el type t = int];;\n"
+    ; "ax_text_type_item", "let x = [%ax.text type t = int];;\n"
     ]
   in
   List.iter
@@ -372,22 +376,42 @@ let%expect_test "derivers reject invalid declarations" =
     File "ax_el_no_args.ml", line 1, characters 8-21:
     1 | let x = [%ax.el "h1"];;
                 ^^^^^^^^^^^^^
-    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions,      e.g. [%ax.el "h1" [children] [("class", "x")]]
     ### ax_el_one_arg
     File "ax_el_one_arg.ml", line 1, characters 8-24:
     1 | let x = [%ax.el "h1" []];;
                 ^^^^^^^^^^^^^^^^
-    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions,      e.g. [%ax.el "h1" [children] [("class", "x")]]
     ### ax_el_four_args
     File "ax_el_four_args.ml", line 1, characters 8-30:
     1 | let x = [%ax.el "h1" [] [] []];;
                 ^^^^^^^^^^^^^^^^^^^^^^
-    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions,      e.g. [%ax.el "h1" [children] [("class", "x")]]
     ### ax_el_labeled
     File "ax_el_labeled.ml", line 1, characters 8-29:
     1 | let x = [%ax.el "h1" ~a:1 []];;
                 ^^^^^^^^^^^^^^^^^^^^^
-    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions,      e.g. [%ax.el "h1" [children] [("class", "x")]]
+    ### ax_text_empty
+    File "ax_text_empty.ml", line 1, characters 8-18:
+    1 | let x = [%ax.text];;
+                ^^^^^^^^^^
+    Error: [%ax.text] expects a single string expression, e.g. [%ax.text "..."]
+    ### ax_text_two_items
+    File "ax_text_two_items.ml", line 1, characters 8-28:
+    1 | let x = [%ax.text "a";; "b"];;
+                ^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.text] expects a single string expression, e.g. [%ax.text "..."]
+    ### ax_el_type_item
+    File "ax_el_type_item.ml", line 1, characters 8-29:
+    1 | let x = [%ax.el type t = int];;
+                ^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions,      e.g. [%ax.el "h1" [children] [("class", "x")]]
+    ### ax_text_type_item
+    File "ax_text_type_item.ml", line 1, characters 8-31:
+    1 | let x = [%ax.text type t = int];;
+                ^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.text] expects a single string expression, e.g. [%ax.text "..."]
     |}]
 ;;
 
@@ -495,4 +519,17 @@ let%expect_test "ax.el nested children and empty attrs" =
   in
   print_endline (Ax_ui.render node);
   [%expect {| <div><span>inner</span>tail</div> |}]
+;;
+
+let%expect_test "ax.text wraps string as text node" =
+  let node = [%ax.text "plain <b>not markup</b>"] in
+  print_endline (Ax_ui.render node);
+  [%expect {| plain &lt;b&gt;not markup&lt;/b&gt; |}]
+;;
+
+let%expect_test "ax.text accepts computed string" =
+  let who = "world" in
+  let node = [%ax.text "hello " ^ who] in
+  print_endline (Ax_ui.render node);
+  [%expect {| hello world |}]
 ;;

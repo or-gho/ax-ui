@@ -654,23 +654,89 @@ let ax_el_build ~loc tag children attrs =
              (H.Exp.ident ~loc (mlid "ax_el_result" loc)))))
 ;;
 
-let expand_ax_el ~ctxt e =
+let ax_el_payload_expr (items : structure_item list) =
+  match items with
+  | [ { pstr_desc = Pstr_eval (e, []); _ } ] -> Some e
+  | _ -> None
+;;
+
+let ax_el_bad_payload ~loc =
+  AL.raise_errorf
+    ~loc
+    "[%%ax.el] expects payload [tag children attrs] — three expressions,      e.g. \
+     [%%ax.el \"h1\" [children] [(\"class\", \"x\")]]"
+;;
+
+let expand_ax_el ~ctxt items =
   let loc = Expansion_context.Extension.extension_point_loc ctxt in
-  match ax_el_payload_items e with
-  | Some [ tag; children; attrs ] -> ax_el_build ~loc tag children attrs
-  | _ ->
-    AL.raise_errorf
-      ~loc
-      "[%%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%%ax.el \
-       \"h1\" [children] [(\"class\", \"x\")]]"
+  match ax_el_payload_expr items with
+  | Some e ->
+    (match ax_el_payload_items e with
+     | Some [ tag; children; attrs ] -> ax_el_build ~loc tag children attrs
+     | _ -> ax_el_bad_payload ~loc)
+  | None -> ax_el_bad_payload ~loc
 ;;
 
 let ax_el_extension =
   Extension.V3.declare
     "ax.el"
     Extension.Context.expression
-    Ast_pattern.(single_expr_payload __)
-    (fun ~ctxt e -> expand_ax_el ~ctxt e)
+    Ast_pattern.(pstr (many __))
+    (fun ~ctxt items -> expand_ax_el ~ctxt items)
+;;
+
+(* Stage 2: [%ax.text s] *)
+
+let ax_text_build ~loc s =
+  let s_pat = mstr "ax_text_s" loc in
+  let res_pat = mstr "ax_text_result" loc in
+  let s_id = mlid "ax_text_s" loc in
+  let res_id = mlid "ax_text_result" loc in
+  let text_call =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "text" ] loc))
+      [ Nolabel, H.Exp.ident ~loc s_id ]
+  in
+  let tag_call =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "tag" ] loc))
+      [ Nolabel, H.Exp.ident ~loc res_id ]
+  in
+  let is_text =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "Option"; "is_none" ] loc))
+      [ Nolabel, tag_call ]
+  in
+  H.Exp.let_
+    ~loc
+    Nonrecursive
+    [ H.Vb.mk ~loc (H.Pat.var ~loc s_pat) s ]
+    (H.Exp.let_
+       ~loc
+       Nonrecursive
+       [ H.Vb.mk ~loc (H.Pat.var ~loc res_pat) text_call ]
+       (H.Exp.sequence ~loc (H.Exp.assert_ ~loc is_text) (H.Exp.ident ~loc res_id)))
+;;
+
+let expand_ax_text ~ctxt items =
+  let loc = Expansion_context.Extension.extension_point_loc ctxt in
+  match items with
+  | [ { pstr_desc = Pstr_eval (s, []); _ } ] -> ax_text_build ~loc s
+  | _ ->
+    AL.raise_errorf
+      ~loc
+      "[%%ax.text] expects a single string expression, e.g. [%%ax.text \"...\"]"
+;;
+
+let ax_text_extension =
+  Extension.V3.declare
+    "ax.text"
+    Extension.Context.expression
+    Ast_pattern.(pstr (many __))
+    (fun ~ctxt items -> expand_ax_text ~ctxt items)
 ;;
 
 let () =
@@ -700,5 +766,8 @@ let () =
 let () =
   Driver.register_transformation
     "ax_ui_ppx"
-    ~rules:[ Context_free.Rule.extension ax_el_extension ]
+    ~rules:
+      [ Context_free.Rule.extension ax_el_extension
+      ; Context_free.Rule.extension ax_text_extension
+      ]
 ;;

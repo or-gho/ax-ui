@@ -56,7 +56,10 @@
 
     Stage 2 — [%%ax.el] expression extension. Registered via
     [Ppxlib.Extension.V3.declare] + [Driver.register_transformation]
-    ([Context_free.Rule.extension]). Payload is a single expression
+    ([Context_free.Rule.extension]). The payload is captured as a
+    [PStr] structure of items via
+    [Ast_pattern.(pstr (many __))]; exactly one [Pstr_eval] item with
+    no attributes must be present, and its expression must be an
     application spine [%%ax.el tag children attrs] (three items, no
     labels), desugared to:
 
@@ -76,8 +79,31 @@
     mistyped payloads fail at compile time through ordinary type
     checking. The [assert] postcondition verifies the attribute fold
     preserved element-ness ([Ax_ui.tag] stays [Some _]). Malformed
-    payloads — non-application expressions, wrong item counts, or
-    labeled arguments — raise a located error at the extension point.
-    Generated bindings use the improbable [ax_el_*] prefix to avoid
-    capture.
+    payloads — non-evaluation items, multiple items, non-application
+    expressions, wrong item counts, or labeled arguments — raise a
+    located error at the extension point. Generated bindings use the
+    improbable [ax_el_*] prefix to avoid capture.
+
+    [%%ax.text] expression extension. Same registration mechanism
+    ([Extension.V3.declare] + [Driver.register_transformation]). The
+    payload is captured as a [PStr] structure of items via
+    [Ast_pattern.(pstr (many __))]; exactly one [Pstr_eval] item with
+    no attributes must be present:
+
+    {[%%ax.text "literal" or any string expression]}
+
+    expands to:
+
+    {[ let ax_text_s = <expr> in
+       let ax_text_result = Ax_ui.text ax_text_s in
+       assert (Option.is_none (Ax_ui.tag ax_text_result));
+       ax_text_result ]}
+
+    The payload expression must evaluate to a [string] (ordinary type
+    checking enforces this against [Ax_ui.text]); the [assert]
+    postcondition verifies the result is a non-element node
+    ([Ax_ui.tag] is [None] — [Ax_ui.node] is only [Text] or [El]).
+    Payloads with zero or multiple items, or non-evaluation items
+    (type/module declarations), raise a located error at the
+    extension point.
 *)
