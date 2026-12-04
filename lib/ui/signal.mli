@@ -149,6 +149,23 @@ val filter_map : ('a -> 'b option) -> 'b -> 'a t -> 'b t
     burst, the value reflects whichever notification ran last. *)
 val merge : 'a t -> 'a t -> 'a t
 
+(** [zip s1 s2] creates a derived signal holding the pair
+    [(get s1, get s2)], recomputed eagerly whenever either source
+    changes via [set] or [update]. This is the tuple-pairing analogue
+    of [merge]'s union: where [merge] collapses two same-typed
+    streams into one last-write-wins value, [zip] keeps both latest
+    values side by side — e.g. pairing a model signal with a status
+    signal for rendering.
+
+    Postcondition: at every quiescent point (after any [set]/[update]
+    notification completes), [get (zip s1 s2) = (get s1, get s2)].
+
+    Note: like [map2] (which [zip] is defined in terms of), the
+    result is a regular signal — treat it as read-only, and
+    shared-ancestor updates may transiently produce mixed-source
+    intermediate values that settle once propagation completes. *)
+val zip : 'a t -> 'b t -> ('a * 'b) t
+
 (** [subscribe f s] attaches [f] to [s] so that it is invoked with the
     new value whenever [s] changes via [set] or [update]. [f] is NOT
     invoked at subscription time — only on subsequent changes.

@@ -1344,6 +1344,30 @@ let%expect_test "signal merge takes the most recently written source" =
     |}]
 ;;
 
+let%expect_test "signal zip pairs latest values of two sources" =
+  let n = Signal.make 1 in
+  let s = Signal.make "a" in
+  let p = Signal.zip n s in
+  let show tag =
+    let i, t = Signal.get p in
+    Printf.printf "%s: (%d,%s)\n" tag i t
+  in
+  show "init";
+  Signal.set n 2;
+  show "n2";
+  Signal.set s "b";
+  show "sb";
+  n |> Signal.update (fun x -> x + 10);
+  show "n12";
+  [%expect
+    {|
+    init: (1,a)
+    n2: (2,a)
+    sb: (2,b)
+    n12: (12,b)
+    |}]
+;;
+
 let%expect_test "ax_ui set_attr and remove_attr facade" =
   let node =
     Ax_ui.el "div" []

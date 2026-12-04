@@ -77,5 +77,6 @@ let merge s1 s2 =
   dst
 ;;
 
+let zip s1 s2 = map2 (fun a b -> a, b) s1 s2
 let subscribe f s = s.listeners <- s.listeners @ [ (fun () -> f (get s)) ]
 let dispatch step state msg = update (fun m -> step m msg) state
