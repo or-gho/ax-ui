@@ -907,6 +907,34 @@ let%expect_test "signal map3 derives from three sources" =
     |}]
 ;;
 
+let%expect_test "signal distinct suppresses eq-equal updates" =
+  let src = Signal.make 1 in
+  let d = Signal.distinct ( = ) src in
+  let fires = ref 0 in
+  Signal.subscribe
+    (fun v ->
+       incr fires;
+       Printf.printf "fire=%d v=%d\n" !fires v)
+    d;
+  Signal.set src 1;
+  Printf.printf "after_same fires=%d\n" !fires;
+  Signal.set src 2;
+  Printf.printf "after_diff fires=%d get=%d\n" !fires (Signal.get d);
+  let parity = Signal.distinct (fun a b -> a mod 2 = b mod 2) src in
+  Signal.subscribe (fun v -> Printf.printf "parity=%d\n" v) parity;
+  Signal.set src 4;
+  Signal.set src 5;
+  [%expect
+    {|
+    after_same fires=0
+    fire=1 v=2
+    after_diff fires=1 get=2
+    fire=2 v=4
+    fire=3 v=5
+    parity=5
+    |}]
+;;
+
 let%expect_test "ax_ui set_attr and remove_attr facade" =
   let node =
     Ax_ui.el "div" []

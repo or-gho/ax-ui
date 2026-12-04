@@ -81,6 +81,20 @@ val map2 : ('a -> 'b -> 'c) -> 'a t -> 'b t -> 'c t
     propagation completes. *)
 val map3 : ('a -> 'b -> 'c -> 'd) -> 'a t -> 'b t -> 'c t -> 'd t
 
+(** [distinct eq src] creates a derived signal that mirrors [src]
+    but suppresses propagation while [eq] reports the incoming value
+    equal to the current one: listeners of the result fire only on
+    genuine changes under [eq]. [eq] should be an equivalence relation
+    — [(=)] for structural equality, or a custom comparator such as
+    case-insensitive string equality.
+
+    Postcondition: at every quiescent point, [eq (get (distinct eq
+    src)) (get src)] holds; the result's listeners are notified exactly
+    when [src] changes to a value not [eq]-equal to the previous
+    propagated value. Like [map], the result is a regular signal —
+    treat it as read-only. *)
+val distinct : ('a -> 'a -> bool) -> 'a t -> 'a t
+
 (** [subscribe f s] attaches [f] to [s] so that it is invoked with the
     new value whenever [s] changes via [set] or [update]. [f] is NOT
     invoked at subscription time — only on subsequent changes.

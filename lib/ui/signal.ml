@@ -37,5 +37,15 @@ let map3 f s1 s2 s3 =
   dst
 ;;
 
+let distinct eq src =
+  let dst = make (get src) in
+  let notify () =
+    let v = get src in
+    if not (eq (get dst) v) then set dst v
+  in
+  src.listeners <- src.listeners @ [ notify ];
+  dst
+;;
+
 let subscribe f s = s.listeners <- s.listeners @ [ (fun () -> f (get s)) ]
 let dispatch step state msg = update (fun m -> step m msg) state
