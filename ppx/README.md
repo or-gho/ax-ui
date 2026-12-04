@@ -1,17 +1,18 @@
 # `ax-ui` PPX Phase — Scoping
 
-This directory scopes the syntactic-extension phase of `ax-ui`. No code
-lives here yet; this document fixes the expansion contracts so
-implementation slices stay small and the acyclic DAG is preserved.
+This directory holds the syntactic-extension phase of `ax-ui`. The first
+deriver, `[@@deriving ax_query]`, is implemented in `ax_ui_ppx.ml` with
+`ppx_expect` snapshots in `test/`; remaining candidates stay scoped here
+so implementation slices stay small and the acyclic DAG is preserved.
 Authoring mechanics (ppxlib derivers, extension nodes, airlock
 checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
 
 ## Placement & DAG rules
 
-- A future preprocessor will be a **separate opam-visible ppx library**
-  (working name `ax-ui.ppx`), built with `ppxlib` (0.39, already in the
-  `general` switch). It must **not** live inside `lib/*` and must not be
-  a dependency of `ax-ui`, `ax-ui.html`, `ax-ui.style`, or `ax-ui.dom` —
+- The preprocessor is a **separate ppx library** (`ppx/`, `(kind
+  ppx_deriver)`, module `Ax_ui_ppx`), built with `ppxlib` (0.39, already
+  in the `general` switch). It is **not** inside `lib/*` and is **not** a
+  dependency of `ax-ui`, `ax-ui.html`, `ax-ui.style`, or `ax-ui.dom` —
   those libraries stay free of both `js_of_ocaml`/`wasm_of_ocaml` **and**
   of the ppx (ppx is a build-time tool; runtime code must compile
   without it).
@@ -28,22 +29,61 @@ checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
 
 Goal: derive idiomatic OCaml types/helpers from type declarations.
 
-Candidate attributes (names provisional):
+### Implemented: `[@@deriving ax_query]`
 
-- `[@@ax.routes]` on a variant/record of route names → generates a
-  route table fragment compatible with `Ax_ui.routes` (which returns
-  `('a routes, string) result`) plus a typed `route_label`-style
-  matcher. Expansion emits explicit `type`/`let` bindings — no
-  functor, no first-class module tricks.
-- `[@@ax.sse]` on a record describing an SSE payload → generates
-  `Ax_types.Sse.event` construction code (reusing the smart
-  constructor, preserving its `Invalid_argument` airlocks on `\r`/`\n`/
-  `\x00` and negative `retry_ms`).
-- `[@@ax.query]` on a record → generates `(string * string) list` ↔
-  record codecs matching `Ax_dom_js_history.parse_query` output
-  (no percent-decoding; duplicates preserved as list order).
+`ax_ui_ppx.ml` registers `ax_query` via `Ppxlib.Deriving.add` +
+`Deriving.Generator.V2.make_noarg` for both `str_type_decl` and
+`sig_type_decl`. Applied to a record type whose fields are all `string`
+or `string option`, it generates:
 
-Rules for every `[@@ ... ]` expansion:
+```ocaml
+val of_query_pairs : (string * string) list -> t
+```
+
+Semantics (matching `Ax_dom_js_history.parse_query` output):
+
+- First pair matching a key wins — `List.assoc_opt`/`List.mem_assoc`
+  head-match, so duplicate keys are ignored after the first occurrence.
+- Values are used verbatim — **no percent-decoding**.
+- Unknown keys are ignored.
+- Missing key for a required `string` field raises
+  `Invalid_argument "ax_query: missing required query key \"<key>\""`.
+- `string option` fields yield `None` when the key is absent.
+
+The generated body is a nested `let` chain (`let <field> = <lookup> in
+... let result = { ... } in assert ...; result`) — idiomatic OCaml, no
+first-class-module or functor tricks. Generated `assert`s encode the
+contract: required fields assert `List.assoc_opt k pairs = Some v`;
+optional fields assert key-presence iff `Some`. Rejected inputs raise
+located errors (`Astlib.Location.raise_errorf`): non-record kinds,
+empty records, type parameters, fields that are not `string` /
+`string option`, and multi-declaration groups.
+
+**Naming note:** the logical feature is `ax.query`, but
+`[@@deriving <name>]` payloads parse `<name>` as an OCaml expression
+(`Pexp_ident` longident), so a lowercase dotted name like `ax.query`
+lexes as field access and is unparseable. The deriver is therefore
+registered as `ax_query` (`Lident "ax_query"`), matching the
+`[@@deriving yojson]`/`[@@deriving sexp]` convention. A literal
+`[@@ax.query]` attribute form remains possible later via
+`Attribute.declare_flag "ax.query" Attribute.Context.type_declaration`
++ `Context_free.Rule.attr_*_type_decl` (suffix matching means both
+`[@@ax.query]` and `[@@query]` would match) if the Architect prefers
+attribute syntax over `[@@deriving]` composition.
+
+### Remaining Stage 1 candidates (names provisional)
+
+- `[@@deriving ax_routes]` (or `[@@ax.routes]`) on a variant/record of
+  route names → generates a route table fragment compatible with
+  `Ax_ui.routes` (which returns `('a routes, string) result`) plus a
+  typed `route_label`-style matcher. Expansion emits explicit
+  `type`/`let` bindings — no functor, no first-class module tricks.
+- `[@@deriving ax_sse]` (or `[@@ax.sse]`) on a record describing an SSE
+  payload → generates `Ax_types.Sse.event` construction code (reusing
+  the smart constructor, preserving its `Invalid_argument` airlocks on
+  `\r`/`\n`/`\x00` and negative `retry_ms`).
+
+Rules for every `[@@ ... ]` / `[@@deriving ... ]` expansion:
 
 1. **Idiomatic OCaml only** — generated code must read like hand-written
    house style: labeled args where natural, `t`-last pipes preserved,
@@ -56,8 +96,10 @@ Rules for every `[@@ ... ]` expansion:
    generated code — it must compile under plain `ocamlfind ocamlopt`
    and under both `js`/`wasm` dune modes.
 4. **Snapshot-testable** — expansions verified with `ppx_expect`
-   inline tests inside `(library ... (inline_tests))` stanzas, matching
-   the existing `test/ui` convention.
+   inline tests inside `(library ... (inline_tests))` stanzas. Note:
+   `let%expect_test` bodies must be `;`-separated statement sequences
+   ending in `[%expect]` (it captures printed stdout); a bare
+   `expr [%expect]` parses as function application.
 
 ## Stage 2 — `[% ... ]` expression/node extensions
 
