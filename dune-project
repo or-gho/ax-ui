@@ -4,17 +4,31 @@
 
 (generate_opam_files true)
 
+(source
+ (github or-gho/ax-ui))
+
+(authors "or-gho <135854002+or-gho@users.noreply.github.com>")
+
+(maintainers "or-gho <135854002+or-gho@users.noreply.github.com>")
+
+(license Apache-2.0)
+
+(documentation https://github.com/or-gho/ax-ui#readme)
+
 (package
  (name ax-ui)
+ (version "0.1.0~preview")
+ (synopsis "Typed UI library for the ax web framework: HTML/CSS, reactive nodes, and client routing")
  (depends
   (ocaml (>= 5.5))
   (dune (>= 3.17))
   (ppx_expect :with-test)
   (qcheck-core :with-test)
-  (ax (= dev))))
+  (ax (>= 0.1.0~alpha))))
 
 (package
  (name ax-ui-ppx)
+ (version "0.1.0~preview")
  (synopsis "PPX derivers and expression extensions for ax-ui")
  (depends
   (ocaml (>= 5.5))
