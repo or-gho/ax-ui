@@ -703,6 +703,25 @@ let%expect_test "classes_of enumerates deduplicated class tokens" =
     |}]
 ;;
 
+let%expect_test "add_class merges tokens into a single class attr" =
+  let base = Ax_ui.el "div" [] |> Ax_ui.attr "class" "box  active" in
+  let layered = Ax_ui.with_style (Ax_style.class_ "card") base in
+  let show name n = print_endline (name ^ ": " ^ Ax_ui.render n) in
+  show "fresh" (Ax_ui.add_class "fresh" (Ax_ui.el "hr" []));
+  show "plain" (Ax_ui.add_class "x" base);
+  show "layered" (Ax_ui.add_class "fresh" layered);
+  show "dup" (Ax_ui.add_class "box" base);
+  show "text" (Ax_ui.add_class "x" (Ax_ui.text "t"));
+  [%expect
+    {|
+    fresh: <hr class="fresh"></hr>
+    plain: <div class="box active x"></div>
+    layered: <div class="box active card fresh"></div>
+    dup: <div class="box  active"></div>
+    text: t
+    |}]
+;;
+
 let%expect_test "route_label validates pattern and formats method" =
   print_endline
     (match Ax_ui.route_label Ax_types.Method.Get "/users/:id" with

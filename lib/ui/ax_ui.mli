@@ -306,6 +306,21 @@ val has_class : string -> node -> bool
     [Text] nodes and nodes with no [class] attribute. *)
 val classes_of : node -> string list
 
+(** [add_class name node] adds the class token [name] to [node]'s
+    [class] attribute — the write-side counterpart of [has_class] and
+    [classes_of], for conditional styling. [name] must be a single
+    non-empty token without spaces (asserted). All existing class
+    tokens are preserved in order and the result carries exactly one
+    merged [class] attribute, since duplicate [class] pairs would be
+    first-wins dead weight in rendered HTML. [Text] nodes and nodes
+    already carrying [name] are returned unchanged.
+
+    Postcondition: for an [El], [classes_of (add_class name node) =
+    classes_of node @ [name]] when [name] was absent (appended
+    last), and the result equals [node] when [name] was already
+    present or [node] is [Text]. *)
+val add_class : string -> node -> node
+
 (** [route_label method pattern] validates [pattern] as an
     [Ax_router.Path_pattern] and, on success, returns its canonical
     display form [METHOD pattern] (e.g. [GET /users/:id]) for UI route

@@ -254,6 +254,13 @@ let classes_of node =
   List.fold_left (fun acc t -> if List.mem t acc then acc else acc @ [ t ]) [] tokens
 ;;
 
+let add_class name node =
+  assert (name <> "" && not (String.contains name ' '));
+  if (not (is_el node)) || has_class name node
+  then node
+  else set_attr "class" (String.concat " " (classes_of node @ [ name ])) node
+;;
+
 let route_label meth pattern =
   match Ax_router.Path_pattern.compile pattern with
   | Error e -> Error e
