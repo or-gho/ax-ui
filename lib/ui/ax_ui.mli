@@ -321,6 +321,17 @@ val inner_text : node -> string
     attributes. *)
 val inner_html : node -> string
 
+(** [depth node] returns the height of [node]'s tree measured in
+    nodes: [1] for a lone [Text] or childless [El], and
+    [1 + max (depth child)] for an [El] with children — i.e. the
+    length of the longest root-to-leaf path in nodes.
+
+    Postcondition: [depth (text s) = 1];
+    [depth (el t a []) = 1];
+    [depth (el t a cs) = 1 + List.fold_left max 0 (List.map depth cs)].
+    Total function; [depth node >= 1] always. *)
+val depth : node -> int
+
 (** [with_style style node] attaches the [Ax_style] payload [style] to
     element [node] as its corresponding attribute(s) — [class] and/or
     [style] per [Ax_style.attrs] — preserving attribute application

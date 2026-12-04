@@ -206,6 +206,13 @@ let inner_html node =
   | Ax_html.El (_, _, children) -> String.concat "" (List.map render children)
 ;;
 
+let rec depth node =
+  match node with
+  | Ax_html.Text _ -> 1
+  | Ax_html.El (_, _, children) ->
+    1 + List.fold_left (fun m c -> max m (depth c)) 0 children
+;;
+
 let attrs node =
   match node with
   | Ax_html.Text _ -> []
