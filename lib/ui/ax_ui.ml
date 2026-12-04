@@ -1,6 +1,6 @@
 type t = string
 
-let version = "0.1.0"
+let version = "0.2.0~preview"
 
 let create s =
   let t = String.trim s in

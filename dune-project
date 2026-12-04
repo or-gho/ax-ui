@@ -17,7 +17,7 @@
 
 (package
  (name ax-ui)
- (version "0.1.0~preview")
+ (version "0.2.0~preview")
  (synopsis "Typed UI library for the ax web framework: HTML/CSS, reactive nodes, and client routing")
  (depends
   (ocaml (>= 5.5))
@@ -28,7 +28,7 @@
 
 (package
  (name ax-ui-ppx)
- (version "0.1.0~preview")
+ (version "0.2.0~preview")
  (synopsis "PPX derivers and expression extensions for ax-ui")
  (depends
   (ocaml (>= 5.5))

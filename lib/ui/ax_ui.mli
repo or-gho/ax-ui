@@ -8,7 +8,8 @@ documented here). *)
 (** A UI value carrying a non-empty, whitespace-trimmed label. *)
 type t = private string
 
-(** The ax-ui scaffold version. *)
+(** The ax-ui package version, kept in sync with the [ax-ui] opam
+    package version declared in [dune-project]. *)
 val version : string
 
 (** [create s] builds a UI value from [s], trimmed of surrounding
