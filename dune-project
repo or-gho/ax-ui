@@ -34,3 +34,14 @@
   (ocaml (>= 5.5))
   (dune (>= 3.17))
   (ppxlib (>= 0.39))))
+
+(package
+ (name ax-ui-dom-js)
+ (version "0.2.0~preview")
+ (synopsis "Browser DOM backend for ax-ui via js_of_ocaml (js and wasm targets)")
+ (depends
+  (ocaml (>= 5.5))
+  (dune (>= 3.17))
+  (ax (>= 0.1.0~alpha))
+  (ax-ui (= "0.2.0~preview"))
+  (js_of_ocaml (>= 6.0))))
