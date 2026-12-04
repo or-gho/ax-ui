@@ -29,6 +29,16 @@ let children node =
   | Ax_html.El (_, _, cs) -> cs
 ;;
 
+let set_children new_children node =
+  match node with
+  | Ax_html.Text _ -> node
+  | Ax_html.El (tag, attrs, _) ->
+    List.fold_left
+      (fun n (name, value) -> Ax_html.attr name value n)
+      (Ax_html.el tag new_children)
+      attrs
+;;
+
 let map f node =
   match node with
   | Ax_html.Text _ -> node

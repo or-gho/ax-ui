@@ -96,6 +96,26 @@ text_children=0
 |}]
 ;;
 
+let%expect_test "set_children replaces children, preserves tag and attrs" =
+  let node =
+    Ax_ui.el "div" [ Ax_ui.el "p" [ Ax_ui.text "old" ] ]
+    |> Ax_ui.attr "id" "root"
+    |> Ax_ui.attr "class" "box"
+  in
+  let updated =
+    Ax_ui.set_children [ Ax_ui.el "span" [ Ax_ui.text "new1" ]; Ax_ui.text "tail" ] node
+  in
+  print_endline (Ax_ui.render updated);
+  Printf.printf "kids=%d\n" (List.length (Ax_ui.children updated));
+  print_endline (Ax_ui.render (Ax_ui.set_children [] (Ax_ui.text "t")));
+  [%expect
+    {|
+    <div id="root" class="box"><span>new1</span>tail</div>
+    kids=2
+    t
+    |}]
+;;
+
 let%expect_test "map leaves text node unchanged" =
   let t = Ax_ui.text "solo" in
   print_endline (Ax_ui.render (Ax_ui.map (fun _ -> Ax_ui.text "other") t));

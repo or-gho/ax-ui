@@ -90,6 +90,17 @@ val render : node -> string
     (possibly empty) list, so no assertion is needed. *)
 val children : node -> node list
 
+(** [set_children cs node] replaces the child list of [node] with [cs],
+    preserving the element's tag and attributes (in application
+    order). [Text] nodes have no children and are returned unchanged.
+    This is the write-side counterpart of [children]; for per-child
+    transforms use [map] or [map_deep] instead.
+
+    Postcondition: for an [El], [children (set_children cs node) = cs]
+    and [tag]/[attrs] are preserved; for [Text], the result equals
+    [node]. *)
+val set_children : node list -> node -> node
+
 (** [map f node] applies [f] to each immediate child of [node], leaving
     the node's own tag, attributes, and text untouched (shallow, not
     recursive). [Text] has no children and is returned unchanged, so
