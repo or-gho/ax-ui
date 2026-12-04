@@ -239,12 +239,19 @@ let attrs node =
 ;;
 
 let get_attr name node = List.assoc_opt name (attrs node)
+let class_tokens cls = cls |> String.split_on_char ' ' |> List.filter (fun t -> t <> "")
 
 let has_class name node =
-  let is_token cls =
-    cls |> String.split_on_char ' ' |> List.exists (fun t -> t <> "" && t = name)
+  List.exists (fun (n, v) -> n = "class" && List.mem name (class_tokens v)) (attrs node)
+;;
+
+let classes_of node =
+  let tokens =
+    List.concat_map
+      (fun (n, v) -> if n = "class" then class_tokens v else [])
+      (attrs node)
   in
-  List.exists (fun (n, v) -> n = "class" && is_token v) (attrs node)
+  List.fold_left (fun acc t -> if List.mem t acc then acc else acc @ [ t ]) [] tokens
 ;;
 
 let route_label meth pattern =

@@ -683,6 +683,26 @@ let%expect_test "has_class checks class attribute tokens" =
     |}]
 ;;
 
+let%expect_test "classes_of enumerates deduplicated class tokens" =
+  let el =
+    Ax_ui.el "div" []
+    |> Ax_ui.attr "class" "box  active box"
+    |> Ax_ui.with_style (Ax_style.classes [ "card"; "active" ])
+  in
+  let show name n =
+    Printf.printf "%s=[%s]\n" name (String.concat "," (Ax_ui.classes_of n))
+  in
+  show "multi" el;
+  show "plain" (Ax_ui.el "hr" []);
+  show "text" (Ax_ui.text "x");
+  [%expect
+    {|
+    multi=[box,active,card]
+    plain=[]
+    text=[]
+    |}]
+;;
+
 let%expect_test "route_label validates pattern and formats method" =
   print_endline
     (match Ax_ui.route_label Ax_types.Method.Get "/users/:id" with

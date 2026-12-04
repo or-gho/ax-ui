@@ -291,6 +291,21 @@ val get_attr : string -> node -> string option
     cases. *)
 val has_class : string -> node -> bool
 
+(** [classes_of node] returns every class token on [node] as a list —
+    the enumeration counterpart of [has_class]'s membership test,
+    mirroring DOM [classList] iteration. Tokens are collected from
+    ALL [class] attribute pairs (a node can carry several when
+    attributes were appended or layered via [with_style]), split on
+    ASCII spaces with empty tokens dropped, deduplicated, and
+    returned in first-occurrence order.
+
+    Postcondition: [classes_of node] contains no duplicates, and
+    [has_class name node = true] iff [name] occurs in
+    [classes_of node] — for every [name], including names containing
+    spaces (which never match either way). The empty list covers
+    [Text] nodes and nodes with no [class] attribute. *)
+val classes_of : node -> string list
+
 (** [route_label method pattern] validates [pattern] as an
     [Ax_router.Path_pattern] and, on success, returns its canonical
     display form [METHOD pattern] (e.g. [GET /users/:id]) for UI route
