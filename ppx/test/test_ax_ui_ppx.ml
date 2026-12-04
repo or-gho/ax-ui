@@ -195,3 +195,143 @@ let%expect_test "ax_sse rejects negative retry_ms" =
    | Invalid_argument m -> print_endline m);
   [%expect {| Sse.event: retry_ms must be >= 0 |}]
 ;;
+
+let file_contains file needle =
+  let ic = open_in_bin file in
+  let len = in_channel_length ic in
+  let buf = really_input_string ic len in
+  close_in ic;
+  let n = String.length needle in
+  let rec scan i = i + n <= len && (String.sub buf i n = needle || scan (i + 1)) in
+  len >= n && scan 0
+;;
+
+let ppx_in_dir dir =
+  if Sys.file_exists dir
+  then
+    Array.fold_left
+      (fun acc h ->
+         match acc with
+         | Some _ -> acc
+         | None ->
+           let exe = Filename.concat (Filename.concat dir h) "ppx.exe" in
+           if Sys.file_exists exe && file_contains exe "ax_ui_ppx" then Some exe else None)
+      None
+      (Sys.readdir dir)
+  else None
+;;
+
+let ppx_driver () =
+  let rec search = function
+    | [] ->
+      let env name =
+        try Sys.getenv name with
+        | Not_found -> "<unset>"
+      in
+      failwith
+        (Printf.sprintf
+           "ppx driver not found; cwd=%s DUNE_BUILD_DIR=%s PWD=%s"
+           (Sys.getcwd ())
+           (env "DUNE_BUILD_DIR")
+           (env "PWD"))
+    | pre :: rest ->
+      let cands =
+        [ Filename.concat pre ".ppx"
+        ; Filename.concat (Filename.concat pre "default") ".ppx"
+        ]
+      in
+      (match List.find_map ppx_in_dir cands with
+       | Some exe -> exe
+       | None -> search rest)
+  in
+  search
+    [ ""
+    ; "."
+    ; ".."
+    ; "../.."
+    ; "../../.."
+    ; "../../../.."
+    ; "../../../../.."
+    ; "../../../../../.."
+    ; "../../../../../../.."
+    ]
+;;
+
+let ppx_reject name src =
+  let ml = name ^ ".ml" in
+  let err = name ^ ".err" in
+  let oc = open_out ml in
+  output_string oc src;
+  close_out oc;
+  let cmd = Printf.sprintf "%s -impl %s -null 2> %s" (ppx_driver ()) ml err in
+  ignore (Sys.command cmd);
+  let ic = open_in err in
+  let s = really_input_string ic (in_channel_length ic) in
+  close_in ic;
+  assert (s <> "");
+  print_string s
+;;
+
+let%expect_test "derivers reject invalid declarations" =
+  let cases =
+    [ "ax_query_nonrecord", "type t = int [@@deriving ax_query]\n"
+    ; "ax_query_params", "type 'a t = { x : string } [@@deriving ax_query]\n"
+    ; "ax_query_bad_field", "type t = { x : int } [@@deriving ax_query]\n"
+    ; ( "ax_query_multidecl"
+      , "type a = { x : string } and b = { y : string } [@@deriving ax_query]\n" )
+    ; "ax_sse_nonrecord", "type t = int [@@deriving ax_sse]\n"
+    ; "ax_sse_params", "type 'a t = { data : string } [@@deriving ax_sse]\n"
+    ; "ax_sse_no_data", "type t = { event : string option } [@@deriving ax_sse]\n"
+    ; ( "ax_sse_bad_field"
+      , "type t = { data : string; retry_ms : string } [@@deriving ax_sse]\n" )
+    ]
+  in
+  List.iter
+    (fun (name, src) ->
+       print_endline ("### " ^ name);
+       ppx_reject name src)
+    cases;
+  [%expect
+    {|
+    ### ax_query_nonrecord
+    File "ax_query_nonrecord.ml", line 1, characters 0-34:
+    1 | type t = int [@@deriving ax_query]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_query] applies only to record type declarations
+    ### ax_query_params
+    File "ax_query_params.ml", line 1, characters 0-48:
+    1 | type 'a t = { x : string } [@@deriving ax_query]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_query] does not support type parameters
+    ### ax_query_bad_field
+    File "ax_query_bad_field.ml", line 1, characters 11-18:
+    1 | type t = { x : int } [@@deriving ax_query]
+                   ^^^^^^^
+    Error: [@deriving ax_query] supports only [string] and [string option] fields
+    ### ax_query_multidecl
+    File "ax_query_multidecl.ml", line 1, characters 0-23:
+    1 | type a = { x : string } and b = { y : string } [@@deriving ax_query]
+        ^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_query] expects a single type declaration
+    ### ax_sse_nonrecord
+    File "ax_sse_nonrecord.ml", line 1, characters 0-32:
+    1 | type t = int [@@deriving ax_sse]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_sse] expects a record type
+    ### ax_sse_params
+    File "ax_sse_params.ml", line 1, characters 0-49:
+    1 | type 'a t = { data : string } [@@deriving ax_sse]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_sse] does not support type parameters
+    ### ax_sse_no_data
+    File "ax_sse_no_data.ml", line 1, characters 0-54:
+    1 | type t = { event : string option } [@@deriving ax_sse]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_sse] expects a required [data : string] field
+    ### ax_sse_bad_field
+    File "ax_sse_bad_field.ml", line 1, characters 26-43:
+    1 | type t = { data : string; retry_ms : string } [@@deriving ax_sse]
+                                  ^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_sse] field [retry_ms] needs type [string], [string option], [int], or [int option]; [data : string] is required and [event]/[id] take string types while [retry_ms] takes int types
+    |}]
+;;
