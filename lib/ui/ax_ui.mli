@@ -101,6 +101,19 @@ val children : node -> node list
     [node]. *)
 val set_children : node list -> node -> node
 
+(** [map_children f node] applies [f] to the entire child list of
+    [node] — [f] receives all children at once and returns the new
+    list, so it may reorder, filter, duplicate, or replace children
+    wholesale. Tag and attributes are preserved; [Text] nodes have no
+    children and are returned unchanged without invoking [f].
+
+    Postcondition: for an [El], [children (map_children f node) =
+    f (children node)] with tag/attrs preserved; for [Text], the
+    result equals [node] and [f] is never called. Distinct from
+    [map], which applies a per-child function preserving count and
+    order. *)
+val map_children : (node list -> node list) -> node -> node
+
 (** [map f node] applies [f] to each immediate child of [node], leaving
     the node's own tag, attributes, and text untouched (shallow, not
     recursive). [Text] has no children and is returned unchanged, so

@@ -116,6 +116,30 @@ let%expect_test "set_children replaces children, preserves tag and attrs" =
     |}]
 ;;
 
+let%expect_test "map_children transforms whole child list" =
+  let node =
+    Ax_ui.el
+      "ul"
+      [ Ax_ui.el "li" [ Ax_ui.text "a" ]
+      ; Ax_ui.el "li" [ Ax_ui.text "b" ]
+      ; Ax_ui.el "li" [ Ax_ui.text "c" ]
+      ]
+    |> Ax_ui.attr "id" "list"
+  in
+  let reversed = Ax_ui.map_children List.rev node in
+  print_endline (Ax_ui.render reversed);
+  let kept = Ax_ui.map_children (List.filter (fun c -> Ax_ui.inner_text c <> "b")) node in
+  print_endline (Ax_ui.render kept);
+  print_endline
+    (Ax_ui.render (Ax_ui.map_children (fun _ -> assert false) (Ax_ui.text "x")));
+  [%expect
+    {|
+    <ul id="list"><li>c</li><li>b</li><li>a</li></ul>
+    <ul id="list"><li>a</li><li>c</li></ul>
+    x
+    |}]
+;;
+
 let%expect_test "map leaves text node unchanged" =
   let t = Ax_ui.text "solo" in
   print_endline (Ax_ui.render (Ax_ui.map (fun _ -> Ax_ui.text "other") t));

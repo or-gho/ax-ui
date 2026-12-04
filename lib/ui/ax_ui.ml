@@ -39,6 +39,12 @@ let set_children new_children node =
       attrs
 ;;
 
+let map_children f node =
+  match node with
+  | Ax_html.Text _ -> node
+  | Ax_html.El _ -> set_children (f (children node)) node
+;;
+
 let map f node =
   match node with
   | Ax_html.Text _ -> node
