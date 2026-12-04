@@ -106,4 +106,27 @@
     Payloads with zero or multiple items, or non-evaluation items
     (type/module declarations), raise a located error at the
     extension point.
+
+    [%%ax.attr] expression extension. Same registration and payload
+    discipline ([PStr] items via [Ast_pattern.(pstr (many __))],
+    exactly one attribute-free [Pstr_eval] item). The payload is an
+    application spine [%%ax.attr key value node] (three expressions,
+    no labels), desugared to:
+
+    {[ let ax_attr_k = key in
+       let ax_attr_v = value in
+       let ax_attr_n = node in
+       assert (Ax_ui.is_el ax_attr_n);
+       let ax_attr_result = Ax_ui.attr ax_attr_k ax_attr_v ax_attr_n in
+       assert (Option.is_some (Ax_ui.tag ax_attr_result));
+       ax_attr_result ]}
+
+    [key] and [value] must be [string]s and [node] an [Ax_ui.node]
+    (ordinary type checking against [Ax_ui.attr] enforces this). The
+    precondition [assert] requires the target to be an element —
+    matching [Ax_html.attr]'s contract that applying [attr] to [Text]
+    is a violation ([Ax_ui.is_el] fires before [Ax_ui.attr]'s own
+    internal assert). The postcondition [assert] verifies the result
+    stayed an element. Malformed payloads raise a located error at the
+    extension point.
 *)

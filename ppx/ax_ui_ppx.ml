@@ -566,7 +566,26 @@ let sig_routes_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
 
 (* Stage 2: [%ax.el tag children attrs] *)
 
-let ax_el_payload_items (e : expression) =
+let ax_call ~loc path args =
+  H.Exp.apply
+    ~loc
+    (H.Exp.ident ~loc (mpath path loc))
+    (List.map (fun e -> Nolabel, e) args)
+;;
+
+let ax_let_ ~loc (bindings : (string * expression) list) body =
+  List.fold_right
+    (fun (name, e) acc ->
+       H.Exp.let_
+         ~loc
+         Nonrecursive
+         [ H.Vb.mk ~loc (H.Pat.var ~loc (mstr name loc)) e ]
+         acc)
+    bindings
+    body
+;;
+
+let ax_spine_items (e : expression) =
   match e.pexp_desc with
   | Pexp_apply (f, args) ->
     let all_nolabel =
@@ -577,84 +596,47 @@ let ax_el_payload_items (e : expression) =
            | Labelled _ | Optional _ -> false)
         args
     in
-    if all_nolabel && List.length args = 2 then Some (f :: List.map snd args) else None
+    if all_nolabel then Some (f :: List.map snd args) else None
   | _ -> None
 ;;
 
 let ax_el_build ~loc tag children attrs =
-  let tag_str = mstr "ax_el_tag" loc in
-  let base_str = mstr "ax_el_base" loc in
-  let res_str = mstr "ax_el_result" loc in
-  let n_str = mstr "ax_el_n" loc
-  and k_str = mstr "ax_el_k" loc
-  and v_str = mstr "ax_el_v" loc in
+  let id s = H.Exp.ident ~loc (mlid s loc) in
   let attr_call =
-    H.Exp.apply
-      ~loc
-      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "attr" ] loc))
-      [ Nolabel, H.Exp.ident ~loc (mlid "ax_el_k" loc)
-      ; Nolabel, H.Exp.ident ~loc (mlid "ax_el_v" loc)
-      ; Nolabel, H.Exp.ident ~loc (mlid "ax_el_n" loc)
-      ]
+    ax_call ~loc [ "Ax_ui"; "attr" ] [ id "ax_el_k"; id "ax_el_v"; id "ax_el_n" ]
   in
   let fold_fn =
     H.Exp.fun_
       ~loc
       Nolabel
       None
-      (H.Pat.var ~loc n_str)
+      (H.Pat.var ~loc (mstr "ax_el_n" loc))
       (H.Exp.fun_
          ~loc
          Nolabel
          None
-         (H.Pat.tuple ~loc [ H.Pat.var ~loc k_str; H.Pat.var ~loc v_str ])
+         (H.Pat.tuple
+            ~loc
+            [ H.Pat.var ~loc (mstr "ax_el_k" loc); H.Pat.var ~loc (mstr "ax_el_v" loc) ])
          attr_call)
   in
-  let el_call =
-    H.Exp.apply
-      ~loc
-      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "el" ] loc))
-      [ Nolabel, H.Exp.ident ~loc (mlid "ax_el_tag" loc); Nolabel, children ]
-  in
+  let el_call = ax_call ~loc [ "Ax_ui"; "el" ] [ id "ax_el_tag"; children ] in
   let fold_call =
-    H.Exp.apply
-      ~loc
-      (H.Exp.ident ~loc (mpath [ "List"; "fold_left" ] loc))
-      [ Nolabel, fold_fn
-      ; Nolabel, H.Exp.ident ~loc (mlid "ax_el_base" loc)
-      ; Nolabel, attrs
-      ]
+    ax_call ~loc [ "List"; "fold_left" ] [ fold_fn; id "ax_el_base"; attrs ]
   in
   let is_el =
-    H.Exp.apply
+    ax_call
       ~loc
-      (H.Exp.ident ~loc (mpath [ "Option"; "is_some" ] loc))
-      [ ( Nolabel
-        , H.Exp.apply
-            ~loc
-            (H.Exp.ident ~loc (mpath [ "Ax_ui"; "tag" ] loc))
-            [ Nolabel, H.Exp.ident ~loc (mlid "ax_el_result" loc) ] )
-      ]
+      [ "Option"; "is_some" ]
+      [ ax_call ~loc [ "Ax_ui"; "tag" ] [ id "ax_el_result" ] ]
   in
-  H.Exp.let_
+  ax_let_
     ~loc
-    Nonrecursive
-    [ H.Vb.mk ~loc (H.Pat.var ~loc tag_str) tag ]
-    (H.Exp.let_
-       ~loc
-       Nonrecursive
-       [ H.Vb.mk ~loc (H.Pat.var ~loc base_str) el_call ]
-       (H.Exp.let_
-          ~loc
-          Nonrecursive
-          [ H.Vb.mk ~loc (H.Pat.var ~loc res_str) fold_call ]
-          (H.Exp.sequence
-             ~loc
-             (H.Exp.assert_ ~loc is_el)
-             (H.Exp.ident ~loc (mlid "ax_el_result" loc)))))
+    [ "ax_el_tag", tag; "ax_el_base", el_call; "ax_el_result", fold_call ]
+    (H.Exp.sequence ~loc (H.Exp.assert_ ~loc is_el) (id "ax_el_result"))
 ;;
 
-let ax_el_payload_expr (items : structure_item list) =
+let ax_payload_expr (items : structure_item list) =
   match items with
   | [ { pstr_desc = Pstr_eval (e, []); _ } ] -> Some e
   | _ -> None
@@ -669,9 +651,9 @@ let ax_el_bad_payload ~loc =
 
 let expand_ax_el ~ctxt items =
   let loc = Expansion_context.Extension.extension_point_loc ctxt in
-  match ax_el_payload_expr items with
+  match ax_payload_expr items with
   | Some e ->
-    (match ax_el_payload_items e with
+    (match ax_spine_items e with
      | Some [ tag; children; attrs ] -> ax_el_build ~loc tag children attrs
      | _ -> ax_el_bad_payload ~loc)
   | None -> ax_el_bad_payload ~loc
@@ -688,37 +670,19 @@ let ax_el_extension =
 (* Stage 2: [%ax.text s] *)
 
 let ax_text_build ~loc s =
-  let s_pat = mstr "ax_text_s" loc in
-  let res_pat = mstr "ax_text_result" loc in
-  let s_id = mlid "ax_text_s" loc in
-  let res_id = mlid "ax_text_result" loc in
-  let text_call =
-    H.Exp.apply
-      ~loc
-      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "text" ] loc))
-      [ Nolabel, H.Exp.ident ~loc s_id ]
-  in
-  let tag_call =
-    H.Exp.apply
-      ~loc
-      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "tag" ] loc))
-      [ Nolabel, H.Exp.ident ~loc res_id ]
-  in
+  let id x = H.Exp.ident ~loc (mlid x loc) in
   let is_text =
-    H.Exp.apply
+    ax_call
       ~loc
-      (H.Exp.ident ~loc (mpath [ "Option"; "is_none" ] loc))
-      [ Nolabel, tag_call ]
+      [ "Option"; "is_none" ]
+      [ ax_call ~loc [ "Ax_ui"; "tag" ] [ id "ax_text_result" ] ]
   in
-  H.Exp.let_
+  ax_let_
     ~loc
-    Nonrecursive
-    [ H.Vb.mk ~loc (H.Pat.var ~loc s_pat) s ]
-    (H.Exp.let_
-       ~loc
-       Nonrecursive
-       [ H.Vb.mk ~loc (H.Pat.var ~loc res_pat) text_call ]
-       (H.Exp.sequence ~loc (H.Exp.assert_ ~loc is_text) (H.Exp.ident ~loc res_id)))
+    [ "ax_text_s", s
+    ; "ax_text_result", ax_call ~loc [ "Ax_ui"; "text" ] [ id "ax_text_s" ]
+    ]
+    (H.Exp.sequence ~loc (H.Exp.assert_ ~loc is_text) (id "ax_text_result"))
 ;;
 
 let expand_ax_text ~ctxt items =
@@ -729,6 +693,57 @@ let expand_ax_text ~ctxt items =
     AL.raise_errorf
       ~loc
       "[%%ax.text] expects a single string expression, e.g. [%%ax.text \"...\"]"
+;;
+
+(* Stage 2: [%ax.attr key value node] *)
+
+let ax_attr_build ~loc k v n =
+  let id x = H.Exp.ident ~loc (mlid x loc) in
+  let is_el_n = ax_call ~loc [ "Ax_ui"; "is_el" ] [ id "ax_attr_n" ] in
+  let attr_call =
+    ax_call ~loc [ "Ax_ui"; "attr" ] [ id "ax_attr_k"; id "ax_attr_v"; id "ax_attr_n" ]
+  in
+  let is_el_res =
+    ax_call
+      ~loc
+      [ "Option"; "is_some" ]
+      [ ax_call ~loc [ "Ax_ui"; "tag" ] [ id "ax_attr_result" ] ]
+  in
+  ax_let_
+    ~loc
+    [ "ax_attr_k", k; "ax_attr_v", v; "ax_attr_n", n ]
+    (H.Exp.sequence
+       ~loc
+       (H.Exp.assert_ ~loc is_el_n)
+       (ax_let_
+          ~loc
+          [ "ax_attr_result", attr_call ]
+          (H.Exp.sequence ~loc (H.Exp.assert_ ~loc is_el_res) (id "ax_attr_result"))))
+;;
+
+let ax_attr_bad_payload ~loc =
+  AL.raise_errorf
+    ~loc
+    "[%%ax.attr] expects payload [key value node] — three expressions,      e.g. \
+     [%%ax.attr \"class\" \"btn\" node]"
+;;
+
+let expand_ax_attr ~ctxt items =
+  let loc = Expansion_context.Extension.extension_point_loc ctxt in
+  match ax_payload_expr items with
+  | Some e ->
+    (match ax_spine_items e with
+     | Some [ k; v; n ] -> ax_attr_build ~loc k v n
+     | _ -> ax_attr_bad_payload ~loc)
+  | None -> ax_attr_bad_payload ~loc
+;;
+
+let ax_attr_extension =
+  Extension.V3.declare
+    "ax.attr"
+    Extension.Context.expression
+    Ast_pattern.(pstr (many __))
+    (fun ~ctxt items -> expand_ax_attr ~ctxt items)
 ;;
 
 let ax_text_extension =
@@ -769,5 +784,6 @@ let () =
     ~rules:
       [ Context_free.Rule.extension ax_el_extension
       ; Context_free.Rule.extension ax_text_extension
+      ; Context_free.Rule.extension ax_attr_extension
       ]
 ;;

@@ -298,6 +298,10 @@ let%expect_test "derivers reject invalid declarations" =
     ; "ax_text_two_items", "let x = [%ax.text \"a\";; \"b\"];;\n"
     ; "ax_el_type_item", "let x = [%ax.el type t = int];;\n"
     ; "ax_text_type_item", "let x = [%ax.text type t = int];;\n"
+    ; "ax_attr_two_args", "let x = [%ax.attr \"a\" \"b\"];;\n"
+    ; "ax_attr_four_args", "let x = [%ax.attr \"a\" \"b\" c d];;\n"
+    ; "ax_attr_labeled", "let x = [%ax.attr \"a\" ~k:\"b\" c];;\n"
+    ; "ax_attr_type_item", "let x = [%ax.attr type t = int];;\n"
     ]
   in
   List.iter
@@ -412,6 +416,26 @@ let%expect_test "derivers reject invalid declarations" =
     1 | let x = [%ax.text type t = int];;
                 ^^^^^^^^^^^^^^^^^^^^^^^
     Error: [%ax.text] expects a single string expression, e.g. [%ax.text "..."]
+    ### ax_attr_two_args
+    File "ax_attr_two_args.ml", line 1, characters 8-26:
+    1 | let x = [%ax.attr "a" "b"];;
+                ^^^^^^^^^^^^^^^^^^
+    Error: [%ax.attr] expects payload [key value node] — three expressions,      e.g. [%ax.attr "class" "btn" node]
+    ### ax_attr_four_args
+    File "ax_attr_four_args.ml", line 1, characters 8-30:
+    1 | let x = [%ax.attr "a" "b" c d];;
+                ^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.attr] expects payload [key value node] — three expressions,      e.g. [%ax.attr "class" "btn" node]
+    ### ax_attr_labeled
+    File "ax_attr_labeled.ml", line 1, characters 8-31:
+    1 | let x = [%ax.attr "a" ~k:"b" c];;
+                ^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.attr] expects payload [key value node] — three expressions,      e.g. [%ax.attr "class" "btn" node]
+    ### ax_attr_type_item
+    File "ax_attr_type_item.ml", line 1, characters 8-31:
+    1 | let x = [%ax.attr type t = int];;
+                ^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.attr] expects payload [key value node] — three expressions,      e.g. [%ax.attr "class" "btn" node]
     |}]
 ;;
 
@@ -532,4 +556,19 @@ let%expect_test "ax.text accepts computed string" =
   let node = [%ax.text "hello " ^ who] in
   print_endline (Ax_ui.render node);
   [%expect {| hello world |}]
+;;
+
+let%expect_test "ax.attr adds attribute to element" =
+  let node = [%ax.attr "class" "btn" [%ax.el "button" [ Ax_ui.text "Hi" ] []]] in
+  print_endline (Ax_ui.render node);
+  [%expect {| <button class="btn">Hi</button> |}]
+;;
+
+let%expect_test "ax.attr chains attributes" =
+  let node =
+    [%ax.attr
+      "id" "main" [%ax.attr "class" "card" [%ax.el "div" [ Ax_ui.text "body" ] []]]]
+  in
+  print_endline (Ax_ui.render node);
+  [%expect {| <div class="card" id="main">body</div> |}]
 ;;
