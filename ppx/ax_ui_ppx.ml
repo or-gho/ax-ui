@@ -564,6 +564,115 @@ let sig_routes_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =
   sig_decl_routes (single_decl "ax_routes" ctxt tds)
 ;;
 
+(* Stage 2: [%ax.el tag children attrs] *)
+
+let ax_el_payload_items (e : expression) =
+  match e.pexp_desc with
+  | Pexp_apply (f, args) ->
+    let all_nolabel =
+      List.for_all
+        (fun (lbl, _) ->
+           match lbl with
+           | Nolabel -> true
+           | Labelled _ | Optional _ -> false)
+        args
+    in
+    if all_nolabel && List.length args = 2 then Some (f :: List.map snd args) else None
+  | _ -> None
+;;
+
+let ax_el_build ~loc tag children attrs =
+  let tag_str = mstr "ax_el_tag" loc in
+  let base_str = mstr "ax_el_base" loc in
+  let res_str = mstr "ax_el_result" loc in
+  let n_str = mstr "ax_el_n" loc
+  and k_str = mstr "ax_el_k" loc
+  and v_str = mstr "ax_el_v" loc in
+  let attr_call =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "attr" ] loc))
+      [ Nolabel, H.Exp.ident ~loc (mlid "ax_el_k" loc)
+      ; Nolabel, H.Exp.ident ~loc (mlid "ax_el_v" loc)
+      ; Nolabel, H.Exp.ident ~loc (mlid "ax_el_n" loc)
+      ]
+  in
+  let fold_fn =
+    H.Exp.fun_
+      ~loc
+      Nolabel
+      None
+      (H.Pat.var ~loc n_str)
+      (H.Exp.fun_
+         ~loc
+         Nolabel
+         None
+         (H.Pat.tuple ~loc [ H.Pat.var ~loc k_str; H.Pat.var ~loc v_str ])
+         attr_call)
+  in
+  let el_call =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "Ax_ui"; "el" ] loc))
+      [ Nolabel, H.Exp.ident ~loc (mlid "ax_el_tag" loc); Nolabel, children ]
+  in
+  let fold_call =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "List"; "fold_left" ] loc))
+      [ Nolabel, fold_fn
+      ; Nolabel, H.Exp.ident ~loc (mlid "ax_el_base" loc)
+      ; Nolabel, attrs
+      ]
+  in
+  let is_el =
+    H.Exp.apply
+      ~loc
+      (H.Exp.ident ~loc (mpath [ "Option"; "is_some" ] loc))
+      [ ( Nolabel
+        , H.Exp.apply
+            ~loc
+            (H.Exp.ident ~loc (mpath [ "Ax_ui"; "tag" ] loc))
+            [ Nolabel, H.Exp.ident ~loc (mlid "ax_el_result" loc) ] )
+      ]
+  in
+  H.Exp.let_
+    ~loc
+    Nonrecursive
+    [ H.Vb.mk ~loc (H.Pat.var ~loc tag_str) tag ]
+    (H.Exp.let_
+       ~loc
+       Nonrecursive
+       [ H.Vb.mk ~loc (H.Pat.var ~loc base_str) el_call ]
+       (H.Exp.let_
+          ~loc
+          Nonrecursive
+          [ H.Vb.mk ~loc (H.Pat.var ~loc res_str) fold_call ]
+          (H.Exp.sequence
+             ~loc
+             (H.Exp.assert_ ~loc is_el)
+             (H.Exp.ident ~loc (mlid "ax_el_result" loc)))))
+;;
+
+let expand_ax_el ~ctxt e =
+  let loc = Expansion_context.Extension.extension_point_loc ctxt in
+  match ax_el_payload_items e with
+  | Some [ tag; children; attrs ] -> ax_el_build ~loc tag children attrs
+  | _ ->
+    AL.raise_errorf
+      ~loc
+      "[%%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%%ax.el \
+       \"h1\" [children] [(\"class\", \"x\")]]"
+;;
+
+let ax_el_extension =
+  Extension.V3.declare
+    "ax.el"
+    Extension.Context.expression
+    Ast_pattern.(single_expr_payload __)
+    (fun ~ctxt e -> expand_ax_el ~ctxt e)
+;;
+
 let () =
   ignore
     (Deriving.add
@@ -586,4 +695,10 @@ let () =
        ~str_type_decl:(Deriving.Generator.V2.make_noarg str_gen)
        ~sig_type_decl:(Deriving.Generator.V2.make_noarg sig_gen)
        "ax_query")
+;;
+
+let () =
+  Driver.register_transformation
+    "ax_ui_ppx"
+    ~rules:[ Context_free.Rule.extension ax_el_extension ]
 ;;

@@ -53,4 +53,31 @@
     Rejected inputs raise located errors: non-variant kinds, empty variants,
     constructors without exactly a [string * string] payload, type
     parameters, and multi-declaration groups.
+
+    Stage 2 — [%%ax.el] expression extension. Registered via
+    [Ppxlib.Extension.V3.declare] + [Driver.register_transformation]
+    ([Context_free.Rule.extension]). Payload is a single expression
+    application spine [%%ax.el tag children attrs] (three items, no
+    labels), desugared to:
+
+    {[ let ax_el_tag = tag in
+       let ax_el_base = Ax_ui.el ax_el_tag children in
+       let ax_el_result =
+         List.fold_left
+           (fun ax_el_n (ax_el_k, ax_el_v) -> Ax_ui.attr ax_el_k ax_el_v ax_el_n)
+           ax_el_base
+           attrs
+       in
+       assert (Option.is_some (Ax_ui.tag ax_el_result));
+       ax_el_result ]}
+
+    [tag] must evaluate to a [string], [children] to an
+    [Ax_ui.node list], and [attrs] to a [(string * string) list];
+    mistyped payloads fail at compile time through ordinary type
+    checking. The [assert] postcondition verifies the attribute fold
+    preserved element-ness ([Ax_ui.tag] stays [Some _]). Malformed
+    payloads — non-application expressions, wrong item counts, or
+    labeled arguments — raise a located error at the extension point.
+    Generated bindings use the improbable [ax_el_*] prefix to avoid
+    capture.
 *)

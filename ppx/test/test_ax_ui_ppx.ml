@@ -290,6 +290,10 @@ let%expect_test "derivers reject invalid declarations" =
     ; "ax_routes_arity", "type t = A of string [@@deriving ax_routes]\n"
     ; ( "ax_routes_record_payload"
       , "type t = A of { m : string; p : string } [@@deriving ax_routes]\n" )
+    ; "ax_el_no_args", "let x = [%ax.el \"h1\"];;\n"
+    ; "ax_el_one_arg", "let x = [%ax.el \"h1\" []];;\n"
+    ; "ax_el_four_args", "let x = [%ax.el \"h1\" [] [] []];;\n"
+    ; "ax_el_labeled", "let x = [%ax.el \"h1\" ~a:1 []];;\n"
     ]
   in
   List.iter
@@ -364,6 +368,26 @@ let%expect_test "derivers reject invalid declarations" =
     1 | type t = A of { m : string; p : string } [@@deriving ax_routes]
                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     Error: [@deriving ax_routes] constructor [A] needs payload [string * string] (method name, path pattern)
+    ### ax_el_no_args
+    File "ax_el_no_args.ml", line 1, characters 8-21:
+    1 | let x = [%ax.el "h1"];;
+                ^^^^^^^^^^^^^
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
+    ### ax_el_one_arg
+    File "ax_el_one_arg.ml", line 1, characters 8-24:
+    1 | let x = [%ax.el "h1" []];;
+                ^^^^^^^^^^^^^^^^
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
+    ### ax_el_four_args
+    File "ax_el_four_args.ml", line 1, characters 8-30:
+    1 | let x = [%ax.el "h1" [] [] []];;
+                ^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
+    ### ax_el_labeled
+    File "ax_el_labeled.ml", line 1, characters 8-29:
+    1 | let x = [%ax.el "h1" ~a:1 []];;
+                ^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.el] expects payload [tag children attrs] — three expressions, e.g. [%ax.el "h1" [children] [("class", "x")]]
     |}]
 ;;
 
@@ -457,4 +481,18 @@ let%expect_test "ax_routes signature context emits helpers" =
   let m, p, _ = entry in
   print_endline (Printf.sprintf "%s %s" (Ax_types.Method.to_string m) p);
   [%expect {| GET /u/:id |}]
+;;
+
+let%expect_test "ax.el element with attributes" =
+  let node = [%ax.el "h1" [ Ax_ui.text "Title" ] [ "class", "title"; "id", "main" ]] in
+  print_endline (Ax_ui.render node);
+  [%expect {| <h1 class="title" id="main">Title</h1> |}]
+;;
+
+let%expect_test "ax.el nested children and empty attrs" =
+  let node =
+    [%ax.el "div" [ [%ax.el "span" [ Ax_ui.text "inner" ] []]; Ax_ui.text "tail" ] []]
+  in
+  print_endline (Ax_ui.render node);
+  [%expect {| <div><span>inner</span>tail</div> |}]
 ;;
