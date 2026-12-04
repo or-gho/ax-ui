@@ -65,6 +65,22 @@ val map : ('a -> 'b) -> 'a t -> 'b t
     always correct again once propagation completes. *)
 val map2 : ('a -> 'b -> 'c) -> 'a t -> 'b t -> 'c t
 
+(** [map3 f s1 s2 s3] creates a derived signal holding
+    [f (get s1) (get s2) (get s3)], recomputed eagerly whenever any of
+    the three sources changes via [set] or [update]. This is the
+    three-source analogue of [map2]; for more sources, nest [map2] and
+    [map3] calls.
+
+    Postcondition: at every quiescent point (after any [set]/[update]
+    notification completes), [get (map3 f s1 s2 s3) = f (get s1)
+    (get s2) (get s3)].
+
+    Note: like [map] and [map2], the result is a regular signal —
+    treat it as read-only, and shared-ancestor updates may transiently
+    produce mixed-source intermediate values that settle once
+    propagation completes. *)
+val map3 : ('a -> 'b -> 'c -> 'd) -> 'a t -> 'b t -> 'c t -> 'd t
+
 (** [subscribe f s] attaches [f] to [s] so that it is invoked with the
     new value whenever [s] changes via [set] or [update]. [f] is NOT
     invoked at subscription time — only on subsequent changes.

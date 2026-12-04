@@ -28,5 +28,14 @@ let map2 f s1 s2 =
   dst
 ;;
 
+let map3 f s1 s2 s3 =
+  let dst = make (f (get s1) (get s2) (get s3)) in
+  let notify () = set dst (f (get s1) (get s2) (get s3)) in
+  s1.listeners <- s1.listeners @ [ notify ];
+  s2.listeners <- s2.listeners @ [ notify ];
+  s3.listeners <- s3.listeners @ [ notify ];
+  dst
+;;
+
 let subscribe f s = s.listeners <- s.listeners @ [ (fun () -> f (get s)) ]
 let dispatch step state msg = update (fun m -> step m msg) state

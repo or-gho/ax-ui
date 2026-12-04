@@ -814,6 +814,26 @@ let%expect_test "signal map2 converges on shared ancestor" =
     |}]
 ;;
 
+let%expect_test "signal map3 derives from three sources" =
+  let a = Signal.make 1 in
+  let b = Signal.make 2 in
+  let c = Signal.make 3 in
+  let total = Signal.map3 (fun x y z -> x + y + z) a b c in
+  let show tag = Printf.printf "%s: total=%d\n" tag (Signal.get total) in
+  show "init";
+  Signal.set b 10;
+  show "set_b";
+  Signal.set c 30;
+  Signal.update (fun n -> n + 1) a;
+  show "set_c_update_a";
+  [%expect
+    {|
+    init: total=6
+    set_b: total=14
+    set_c_update_a: total=42
+    |}]
+;;
+
 let%expect_test "ax_ui set_attr and remove_attr facade" =
   let node =
     Ax_ui.el "div" []
