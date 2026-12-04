@@ -163,4 +163,28 @@
     and text-ness for text roots. Because the markup is a compile-time
     literal, the expansion is pure constants plus [Ax_ui] calls — no
     payload expressions are evaluated and nothing is captured.
+
+    [%%ax.styled] expression extension. Same registration and payload
+    discipline ([PStr] items via [Ast_pattern.(pstr (many __))],
+    exactly one attribute-free [Pstr_eval] item). The payload is an
+    application spine [%%ax.styled style node] (two expressions, no
+    labels), desugared to:
+
+    {[ let ax_styled_s = style in
+       let ax_styled_n = node in
+       assert (Ax_ui.is_el ax_styled_n);
+       let ax_styled_result = Ax_ui.with_style ax_styled_s ax_styled_n in
+       assert (Option.is_some (Ax_ui.tag ax_styled_result));
+       ax_styled_result ]]}
+
+    [style] must evaluate to an [Ax_style.t] (typically
+    [Ax_style.class_]/[Ax_style.classes]/[Ax_style.style]) and [node]
+    to an [Ax_ui.node] — ordinary type checking against
+    [Ax_ui.with_style] enforces this, and sub-expressions stay visible
+    to the typechecker and [ocamllsp] (unlike [%%html]'s string
+    literal). The precondition [assert] requires an element target,
+    matching [Ax_html.attr]'s contract that styling a [Text] node is
+    a violation; the postcondition [assert] verifies the result stayed
+    an element. Malformed payloads raise a located error at the
+    extension point.
 *)

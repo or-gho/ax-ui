@@ -1022,6 +1022,57 @@ let ax_html_extension =
     (fun ~ctxt items -> expand_ax_html ~ctxt items)
 ;;
 
+(* Stage 2: [%ax.styled style node] *)
+
+let ax_styled_build ~loc s n =
+  let id x = H.Exp.ident ~loc (mlid x loc) in
+  let is_el_n = ax_call ~loc [ "Ax_ui"; "is_el" ] [ id "ax_styled_n" ] in
+  let styled_call =
+    ax_call ~loc [ "Ax_ui"; "with_style" ] [ id "ax_styled_s"; id "ax_styled_n" ]
+  in
+  let is_el_res =
+    ax_call
+      ~loc
+      [ "Option"; "is_some" ]
+      [ ax_call ~loc [ "Ax_ui"; "tag" ] [ id "ax_styled_result" ] ]
+  in
+  ax_let_
+    ~loc
+    [ "ax_styled_s", s; "ax_styled_n", n ]
+    (H.Exp.sequence
+       ~loc
+       (H.Exp.assert_ ~loc is_el_n)
+       (ax_let_
+          ~loc
+          [ "ax_styled_result", styled_call ]
+          (H.Exp.sequence ~loc (H.Exp.assert_ ~loc is_el_res) (id "ax_styled_result"))))
+;;
+
+let ax_styled_bad_payload ~loc =
+  AL.raise_errorf
+    ~loc
+    "[%%ax.styled] expects payload [style node] — two expressions,      e.g. \
+     [%%ax.styled (Ax_style.class_ \"btn\") node]"
+;;
+
+let expand_ax_styled ~ctxt items =
+  let loc = Expansion_context.Extension.extension_point_loc ctxt in
+  match ax_payload_expr items with
+  | Some e ->
+    (match ax_spine_items e with
+     | Some [ s; n ] -> ax_styled_build ~loc s n
+     | _ -> ax_styled_bad_payload ~loc)
+  | None -> ax_styled_bad_payload ~loc
+;;
+
+let ax_styled_extension =
+  Extension.V3.declare
+    "ax.styled"
+    Extension.Context.expression
+    Ast_pattern.(pstr (many __))
+    (fun ~ctxt items -> expand_ax_styled ~ctxt items)
+;;
+
 let () =
   ignore
     (Deriving.add
@@ -1054,5 +1105,6 @@ let () =
       ; Context_free.Rule.extension ax_text_extension
       ; Context_free.Rule.extension ax_attr_extension
       ; Context_free.Rule.extension ax_html_extension
+      ; Context_free.Rule.extension ax_styled_extension
       ]
 ;;

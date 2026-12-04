@@ -1,6 +1,6 @@
 (library
  (name test_ax_ui_ppx)
- (libraries ax-ui ax.router ax.types ppx_expect unix)
+ (libraries ax-ui ax-ui.style ax.router ax.types ppx_expect unix)
  (preprocess
   (pps ppx_expect ax_ui_ppx))
  (inline_tests))

@@ -317,6 +317,10 @@ let%expect_test "derivers reject invalid declarations" =
     ; "ax_html_multiroot", "let x = [%html {|a<b>x</b>|}];;\n"
     ; "ax_html_bad_attr", "let x = [%html {|<div class=x>y</div>|}];;\n"
     ; "ax_html_comment", "let x = [%html {|<div><!-- c -->x</div>|}];;\n"
+    ; "ax_styled_one_arg", "let x = [%ax.styled s];;\n"
+    ; "ax_styled_three_args", "let x = [%ax.styled s n extra];;\n"
+    ; "ax_styled_labeled", "let x = [%ax.styled s ~n:node];;\n"
+    ; "ax_styled_type_item", "let x = [%ax.styled type t = int];;\n"
     ]
   in
   List.iter
@@ -501,6 +505,26 @@ let%expect_test "derivers reject invalid declarations" =
     1 | let x = [%html {|<div><!-- c -->x</div>|}];;
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     Error: [%html] comments and declarations are not supported
+    ### ax_styled_one_arg
+    File "ax_styled_one_arg.ml", line 1, characters 8-22:
+    1 | let x = [%ax.styled s];;
+                ^^^^^^^^^^^^^^
+    Error: [%ax.styled] expects payload [style node] — two expressions,      e.g. [%ax.styled (Ax_style.class_ "btn") node]
+    ### ax_styled_three_args
+    File "ax_styled_three_args.ml", line 1, characters 8-30:
+    1 | let x = [%ax.styled s n extra];;
+                ^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.styled] expects payload [style node] — two expressions,      e.g. [%ax.styled (Ax_style.class_ "btn") node]
+    ### ax_styled_labeled
+    File "ax_styled_labeled.ml", line 1, characters 8-30:
+    1 | let x = [%ax.styled s ~n:node];;
+                ^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.styled] expects payload [style node] — two expressions,      e.g. [%ax.styled (Ax_style.class_ "btn") node]
+    ### ax_styled_type_item
+    File "ax_styled_type_item.ml", line 1, characters 8-33:
+    1 | let x = [%ax.styled type t = int];;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^
+    Error: [%ax.styled] expects payload [style node] — two expressions,      e.g. [%ax.styled (Ax_style.class_ "btn") node]
     |xxx}]
 ;;
 
@@ -666,4 +690,21 @@ let%expect_test "ax.html text-only payload" =
   let node = [%html {|hello &lt;world&gt;|}] in
   print_endline (Ax_ui.render node);
   [%expect {| hello &lt;world&gt; |}]
+;;
+
+let%expect_test "ax.styled attaches class payload" =
+  let node =
+    [%ax.styled (Ax_style.class_ "btn") [%ax.el "button" [ Ax_ui.text "Hi" ] []]]
+  in
+  print_endline (Ax_ui.render node);
+  [%expect {| <button class="btn">Hi</button> |}]
+;;
+
+let%expect_test "ax.styled attaches inline style declarations" =
+  let node =
+    [%ax.styled
+      (Ax_style.style [ "color", "red"; "margin", "0" ]) [%html {|<div>x</div>|}]]
+  in
+  print_endline (Ax_ui.render node);
+  [%expect {| <div style="color: red; margin: 0">x</div> |}]
 ;;
