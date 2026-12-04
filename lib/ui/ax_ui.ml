@@ -101,6 +101,24 @@ let mapi_deep f node =
   go node
 ;;
 
+let filter_map_deep f node =
+  let rec go node =
+    let node =
+      match node with
+      | Ax_html.Text _ -> node
+      | Ax_html.El (tag, attrs, children) ->
+        List.fold_left
+          (fun n (name, value) -> Ax_html.attr name value n)
+          (Ax_html.el tag (List.filter_map go children))
+          attrs
+    in
+    f node
+  in
+  match go node with
+  | Some n -> n
+  | None -> node
+;;
+
 let rec iter f node =
   f node;
   match node with

@@ -326,6 +326,32 @@ let%expect_test "fold_deep folds children before parent (post-order)" =
     |}]
 ;;
 
+let%expect_test "filter_map_deep prunes nodes and subtrees bottom-up" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el
+          "p"
+          [ Ax_ui.text "keep"; Ax_ui.text "drop"; Ax_ui.el "b" [ Ax_ui.text "bold" ] ]
+      ; Ax_ui.el "span" [ Ax_ui.text "gone" ]
+      ; Ax_ui.el "em" [ Ax_ui.text "tail" ]
+      ]
+  in
+  let prune n =
+    match n with
+    | Ax_html.Text s when s = "drop" -> None
+    | Ax_html.El ("span", _, _) -> None
+    | _ -> Some n
+  in
+  print_endline (Ax_ui.render (Ax_ui.filter_map_deep prune tree));
+  print_endline (Ax_ui.render (Ax_ui.filter_map_deep (fun _ -> None) tree));
+  [%expect
+    {|
+      <div><p>keep<b>bold</b></p><em>tail</em></div>
+      <div><p>keepdrop<b>bold</b></p><span>gone</span><em>tail</em></div>
+    |}]
+;;
+
 let%expect_test "attrs reads back attribute list in order" =
   let show name n =
     Printf.printf

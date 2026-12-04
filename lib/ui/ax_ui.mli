@@ -123,6 +123,23 @@ val map_deep : (node -> node) -> node -> node
     total node count, assigned in pre-order document order. *)
 val mapi_deep : (int -> node -> node) -> node -> node
 
+(** [filter_map_deep f node] is the deep pruning analogue of
+    [List.filter_map]: [f] is applied to every node in post-order
+    (children first, like [map_deep]) and returns [Some n] to keep the
+    (possibly transformed) node or [None] to remove it. Because [f]
+    runs bottom-up, descendants are pruned and transformed before the
+    removal decision, so [f] sees each node's final subtree. A removed
+    node discards its whole subtree.
+
+    Element children are filtered in order; tag and attributes are
+    preserved on kept elements. The root is never removed: if [f]
+    returns [None] for the root, the original [node] is returned
+    unchanged.
+
+    Postcondition: [f] is invoked exactly once per original node; the
+    result contains exactly the kept nodes in original order. *)
+val filter_map_deep : (node -> node option) -> node -> node
+
 (** [iter f node] applies [f] to [node] and every descendant in
     pre-order (parent before children, left to right), then returns
     [()]. Deep traversal; unlike [map] it does not rebuild the tree.
