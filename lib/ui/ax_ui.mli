@@ -332,6 +332,15 @@ val inner_html : node -> string
     Total function; [depth node >= 1] always. *)
 val depth : node -> int
 
+(** [size node] returns the total number of nodes in [node]'s tree,
+    counting every [El] and [Text] node exactly once.
+
+    Postcondition: [size (text _) = 1];
+    [size (el _ _ []) = 1];
+    [size (el _ _ cs) = 1 + List.fold_left (+) 0 (List.map size cs)].
+    Total function; [size node >= 1] always. *)
+val size : node -> int
+
 (** [with_style style node] attaches the [Ax_style] payload [style] to
     element [node] as its corresponding attribute(s) — [class] and/or
     [style] per [Ax_style.attrs] — preserving attribute application

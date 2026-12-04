@@ -253,6 +253,32 @@ let%expect_test "depth measures longest root-to-leaf path in nodes" =
     |}]
 ;;
 
+let%expect_test "size counts every node in the tree" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el
+          "section"
+          [ Ax_ui.el "span" [ Ax_ui.text "b" ]
+          ; Ax_ui.el "span" [ Ax_ui.el "b" [ Ax_ui.text "deep" ] ]
+          ]
+      ]
+  in
+  Printf.printf "tree=%d\n" (Ax_ui.size tree);
+  Printf.printf "flat=%d\n" (Ax_ui.size (Ax_ui.el "div" [ Ax_ui.el "br" [] ]));
+  Printf.printf
+    "text=%d empty=%d\n"
+    (Ax_ui.size (Ax_ui.text "x"))
+    (Ax_ui.size (Ax_ui.el "br" []));
+  [%expect
+    {|
+    tree=9
+    flat=2
+    text=1 empty=1
+    |}]
+;;
+
 let%expect_test "is_el usable inside map for conditional transform" =
   let tree = Ax_ui.el "ul" [ Ax_ui.el "li" [ Ax_ui.text "a" ]; Ax_ui.text "orphan" ] in
   let mark_els =

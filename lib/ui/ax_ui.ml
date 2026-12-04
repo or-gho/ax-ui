@@ -213,6 +213,8 @@ let rec depth node =
     1 + List.fold_left (fun m c -> max m (depth c)) 0 children
 ;;
 
+let size node = fold (fun acc _ -> acc + 1) 0 node
+
 let attrs node =
   match node with
   | Ax_html.Text _ -> []
