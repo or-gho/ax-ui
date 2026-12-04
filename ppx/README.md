@@ -2,10 +2,11 @@
 
 This directory holds the syntactic-extension phase of `ax-ui`. All three
 Stage-1 derivers — `[@@deriving ax_query]`, `[@@deriving ax_sse]`, and
-`[@@deriving ax_routes]` — are implemented in `ax_ui_ppx.ml` with
-`ppx_expect` snapshots (including compile-error rejection cases) in
-`test/`; Stage-2 `[% ... ]` extensions remain scoped below so
-implementation slices stay small and the acyclic DAG is preserved.
+`[@@deriving ax_routes]` — plus the first Stage-2 extension,
+`[%ax.el]`, are implemented in `ax_ui_ppx.ml` with `ppx_expect`
+snapshots (including compile-error rejection cases) in `test/`; further
+Stage-2 `[% ... ]` extensions remain scoped below so implementation
+slices stay small and the acyclic DAG is preserved.
 Authoring mechanics (ppxlib derivers, extension nodes, airlock
 checklist) live in `.agents/skills/ppx-authoring/SKILL.md`.
 
@@ -157,7 +158,49 @@ Rules for every `[@@ ... ]` / `[@@deriving ... ]` expansion:
 Goal: desugar view syntax into `Ax_ui.node` values consumed by
 `Signal.t` + `Ax_ui.bind_with`/`bind_dom`.
 
-Candidate extensions (names provisional):
+### Implemented: `[%ax.el tag children attrs]`
+
+Registered via `Ppxlib.Extension.V3.declare "ax.el"
+Extension.Context.expression` with an
+`Ast_pattern.single_expr_payload` matcher, wired in through
+`Driver.register_transformation` (`Context_free.Rule.extension`) —
+the same driver that carries the Stage-1 derivers. The payload is a
+single expression application spine of exactly three unlabeled items:
+
+```ocaml
+[%ax.el "h1" [Ax_ui.text "Title"] [("class", "title")]]
+```
+
+expands to ordinary OCaml (generated bindings use the improbable
+`ax_el_*` prefix to avoid capture; each payload expression is
+evaluated exactly once, in order):
+
+```ocaml
+let ax_el_tag = "h1" in
+let ax_el_base = Ax_ui.el ax_el_tag [Ax_ui.text "Title"] in
+let ax_el_result =
+  List.fold_left
+    (fun ax_el_n (ax_el_k, ax_el_v) -> Ax_ui.attr ax_el_k ax_el_v ax_el_n)
+    ax_el_base
+    [("class", "title")]
+in
+assert (Option.is_some (Ax_ui.tag ax_el_result));
+ax_el_result
+```
+
+Type airlock is delegated to ordinary type checking: `tag` must be a
+`string`, `children` an `Ax_ui.node list`, `attrs` a
+`(string * string) list` — matching `Ax_ui.el`/`Ax_ui.attr` signatures
+directly, so mistyped payloads fail at compile time with standard
+errors. The `assert` postcondition verifies the attribute fold
+preserved element-ness (`Ax_ui.tag` stays `Some _`). Malformed
+payloads — non-application expressions, arities other than three, or
+labeled arguments — raise a located `Location.raise_errorf` at the
+extension point (snapshot-covered for 0/1/4 args and labeled args).
+Note the payload is the application-spine form `[%ax.el a b c]`;
+`;;`-separated payload items parse differently and are rejected.
+
+### Remaining Stage-2 candidates (names provisional)
 
 - `[%html| <h1>"Title" </h1> |]`-style quoted payloads →
   `Ax_ui.el "h1" [Ax_ui.text "Title"]`, with attributes mapping to
