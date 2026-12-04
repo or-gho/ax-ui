@@ -196,14 +196,22 @@ let keyed_index dname children =
 
 let sync_attrs el attrs =
   let names = el##getAttributeNames in
-  for i = 0 to names##.length - 1 do
-    match Js.Optdef.to_option (Js.array_get names i) with
-    | Some js ->
-      let n = Js.to_string js in
-      if not (List.exists (fun (k, _) -> k = n) attrs)
-      then el##removeAttribute (Js.string n)
-    | None -> ()
-  done;
+  let stale =
+    let rec collect i acc =
+      if i >= names##.length
+      then List.rev acc
+      else (
+        match Js.Optdef.to_option (Js.array_get names i) with
+        | Some js ->
+          let n = Js.to_string js in
+          if List.exists (fun (k, _) -> k = n) attrs
+          then collect (i + 1) acc
+          else collect (i + 1) (n :: acc)
+        | None -> collect (i + 1) acc)
+    in
+    collect 0 []
+  in
+  List.iter (fun n -> el##removeAttribute (Js.string n)) stale;
   List.iter (fun (n, v) -> el##setAttribute (Js.string n) (Js.string v)) attrs
 ;;
 
