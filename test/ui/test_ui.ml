@@ -595,6 +595,32 @@ el_attred: [href=/p, title=t]
 |}]
 ;;
 
+let%expect_test "get_attr reads first matching attribute" =
+  let show name node =
+    Printf.printf
+      "%s=%s\n"
+      name
+      (match Ax_ui.get_attr "id" node with
+       | Some v -> v
+       | None -> "-")
+  in
+  show "text" (Ax_ui.text "x");
+  show "plain" (Ax_ui.el "div" []);
+  show "single" (Ax_ui.el "div" [] |> Ax_ui.attr "id" "a");
+  show "dup" (Ax_ui.el "div" [] |> Ax_ui.attr "id" "first" |> Ax_ui.attr "id" "second");
+  show "set" (Ax_ui.el "div" [] |> Ax_ui.attr "id" "old" |> Ax_ui.set_attr "id" "new");
+  show "removed" (Ax_ui.el "div" [] |> Ax_ui.attr "id" "x" |> Ax_ui.remove_attr "id");
+  [%expect
+    {|
+    text=-
+    plain=-
+    single=a
+    dup=first
+    set=new
+    removed=-
+    |}]
+;;
+
 let%expect_test "route_label validates pattern and formats method" =
   print_endline
     (match Ax_ui.route_label Ax_types.Method.Get "/users/:id" with

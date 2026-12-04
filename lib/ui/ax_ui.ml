@@ -232,6 +232,8 @@ let attrs node =
   | Ax_html.El (_, a, _) -> a
 ;;
 
+let get_attr name node = List.assoc_opt name (attrs node)
+
 let route_label meth pattern =
   match Ax_router.Path_pattern.compile pattern with
   | Error e -> Error e

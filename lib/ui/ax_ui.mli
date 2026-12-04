@@ -251,6 +251,18 @@ val find_map : (node -> 'a option) -> node -> 'a option
     [attrs (attr n v node) = attrs node @ [ (n, v) ]]. *)
 val attrs : node -> (string * string) list
 
+(** [get_attr name node] returns the value of the first attribute
+    named [name] on [node], or [None] when absent — [Some] for
+    elements carrying the attribute, always [None] for [Text]. When
+    duplicate names exist (only reachable via repeated [attr] calls,
+    since [set_attr] deduplicates), the first occurrence in
+    application order wins, mirroring DOM [getAttribute].
+
+    Postcondition: [get_attr n node = Some v] implies
+    [(n, v) <: attrs node] and no earlier pair in [attrs node] is
+    named [n]; [None] means no attribute is named [n]. *)
+val get_attr : string -> node -> string option
+
 (** [route_label method pattern] validates [pattern] as an
     [Ax_router.Path_pattern] and, on success, returns its canonical
     display form [METHOD pattern] (e.g. [GET /users/:id]) for UI route
