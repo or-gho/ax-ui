@@ -111,6 +111,18 @@ val map : (node -> node) -> node -> node
     are preserved unless [f] changes them. *)
 val map_deep : (node -> node) -> node -> node
 
+(** [mapi_deep f node] is the index-aware analogue of [map_deep]: [f]
+    receives [idx], the node's 0-based position in pre-order document
+    order (root is [0], then children left to right), and the node
+    itself. Like [map_deep], children are transformed first and [f] is
+    applied bottom-up to each rebuilt node — the index reflects where
+    the node sits in the original tree, not the order [f] runs in.
+
+    Postcondition: [f] is invoked exactly once per node; the indices
+    passed to [f] are precisely [0] through [n-1] where [n] is the
+    total node count, assigned in pre-order document order. *)
+val mapi_deep : (int -> node -> node) -> node -> node
+
 (** [iter f node] applies [f] to [node] and every descendant in
     pre-order (parent before children, left to right), then returns
     [()]. Deep traversal; unlike [map] it does not rebuild the tree.

@@ -78,6 +78,29 @@ let rec map_deep f node =
   f node
 ;;
 
+let mapi_deep f node =
+  let next = ref 0 in
+  let rec go node =
+    let idx = !next in
+    incr next;
+    let node =
+      match node with
+      | Ax_html.Text _ -> node
+      | Ax_html.El (tag, attrs, children) ->
+        let rec collect acc = function
+          | [] -> List.rev acc
+          | c :: cs -> collect (go c :: acc) cs
+        in
+        List.fold_left
+          (fun n (name, value) -> Ax_html.attr name value n)
+          (Ax_html.el tag (collect [] children))
+          attrs
+    in
+    f idx node
+  in
+  go node
+;;
+
 let rec iter f node =
   f node;
   match node with

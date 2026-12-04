@@ -279,6 +279,24 @@ let%expect_test "map_deep transforms every element bottom-up" =
     {| <div id="root" data-m="1"><p data-m="1">a</p><section data-m="1"><span data-m="1">b</span></section></div> |}]
 ;;
 
+let%expect_test "mapi_deep assigns pre-order indices bottom-up" =
+  let tree =
+    Ax_ui.el
+      "div"
+      [ Ax_ui.el "p" [ Ax_ui.text "a" ]
+      ; Ax_ui.el
+          "section"
+          [ Ax_ui.el "span" [ Ax_ui.text "b" ]; Ax_ui.el "span" [ Ax_ui.text "c" ] ]
+      ]
+  in
+  let mark idx n =
+    if Ax_ui.is_el n then Ax_ui.attr "data-i" (string_of_int idx) n else n
+  in
+  print_endline (Ax_ui.render (Ax_ui.mapi_deep mark tree));
+  [%expect
+    {| <div data-i="0"><p data-i="1">a</p><section data-i="3"><span data-i="4">b</span><span data-i="6">c</span></section></div> |}]
+;;
+
 let%expect_test "attrs reads back attribute list in order" =
   let show name n =
     Printf.printf
