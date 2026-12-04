@@ -308,19 +308,56 @@ let sse_arg_of_decl (ld : label_declaration) =
       name
 ;;
 
-let sse_args_of_decl (td : type_declaration) =
+type sse_shape =
+  | Sse_record of sse_arg list
+  | Sse_variant of sse_variant_ctor list
+
+and sse_variant_ctor =
+  { vname : string
+  ; vevent : string
+  ; vpayload : string option
+  }
+
+let sse_variant_ctor_of_decl (cd : constructor_declaration) =
+  let vname = cd.pcd_name.txt in
+  let vevent = String.lowercase_ascii vname in
+  match cd.pcd_args with
+  | Pcstr_tuple [] -> { vname; vevent; vpayload = None }
+  | Pcstr_tuple [ t ] when is_string_ty t -> { vname; vevent; vpayload = Some "p" }
+  | Pcstr_record _ ->
+    AL.raise_errorf
+      ~loc:cd.pcd_loc
+      "[@@deriving ax_sse] constructor [%s] inline record payloads are not supported; \
+       use no payload or a single [string] payload"
+      vname
+  | _ ->
+    AL.raise_errorf
+      ~loc:cd.pcd_loc
+      "[@@deriving ax_sse] constructor [%s] needs no arguments or a single [string] \
+       payload (the SSE data field)"
+      vname
+;;
+
+let sse_shape_of_decl (td : type_declaration) =
   match td.ptype_kind with
   | Ptype_record lds when lds <> [] ->
     let args = List.map sse_arg_of_decl lds in
     if List.exists (fun a -> a = Sse_data) args
-    then args
+    then Sse_record args
     else
       AL.raise_errorf
         ~loc:td.ptype_loc
         "[@@deriving ax_sse] expects a required [data : string] field"
   | Ptype_record [] ->
     AL.raise_errorf ~loc:td.ptype_loc "[@@deriving ax_sse] expects a non-empty record"
-  | _ -> AL.raise_errorf ~loc:td.ptype_loc "[@@deriving ax_sse] expects a record type"
+  | Ptype_variant cds when cds <> [] ->
+    Sse_variant (List.map sse_variant_ctor_of_decl cds)
+  | Ptype_variant [] ->
+    AL.raise_errorf ~loc:td.ptype_loc "[@@deriving ax_sse] expects a non-empty variant"
+  | _ ->
+    AL.raise_errorf
+      ~loc:td.ptype_loc
+      "[@@deriving ax_sse] expects a record or variant type"
 ;;
 
 let sse_label name opt = if opt then Asttypes.Optional name else Asttypes.Labelled name
@@ -375,30 +412,238 @@ let sse_fn_ty ~loc name =
     (H.Typ.constr ~loc (mpath [ "Ax_types"; "Sse"; "event" ] loc) [])
 ;;
 
+let sse_of_fn_ty ~loc name =
+  H.Typ.arrow
+    ~loc
+    Nolabel
+    (H.Typ.constr ~loc (mpath [ "Ax_types"; "Sse"; "event" ] loc) [])
+    (H.Typ.constr ~loc (mlid name loc) [])
+;;
+
+let sse_event_lid loc = mpath [ "Ax_types"; "Sse"; "event" ] loc
+
+let sse_e_pat loc =
+  H.Pat.constraint_
+    ~loc
+    (H.Pat.var ~loc (mstr "e" loc))
+    (H.Typ.constr ~loc (sse_event_lid loc) [])
+;;
+
+let sse_e_id loc = mlid "e" loc
+
+let sse_field_expr ~loc fname =
+  H.Exp.field ~loc (H.Exp.ident ~loc (sse_e_id loc)) (mlid fname loc)
+;;
+
+let sse_required_expr ~loc fname =
+  let vpat = mstr "v" loc in
+  let vid = mlid "v" loc in
+  H.Exp.match_
+    ~loc
+    (sse_field_expr ~loc fname)
+    [ H.Exp.case
+        (H.Pat.construct ~loc (mlid "Some" loc) (Some (H.Pat.var ~loc vpat)))
+        (H.Exp.ident ~loc vid)
+    ; H.Exp.case
+        (H.Pat.construct ~loc (mlid "None" loc) None)
+        (H.Exp.apply
+           ~loc
+           (H.Exp.ident ~loc (mlid "invalid_arg" loc))
+           [ ( Nolabel
+             , H.Exp.constant
+                 ~loc
+                 (H.Const.string
+                    ~loc
+                    ("ax_sse: missing required SSE field \"" ^ fname ^ "\"")) )
+           ])
+    ]
+;;
+
+let sse_arg_label = function
+  | Sse_data -> "data"
+  | Sse_event _ -> "event"
+  | Sse_id _ -> "id"
+  | Sse_retry _ -> "retry_ms"
+;;
+
+let gen_sse_of_fn ~loc name args =
+  let arg_expr arg =
+    let fname = sse_arg_label arg in
+    match arg with
+    | Sse_event false | Sse_id false | Sse_retry false -> sse_required_expr ~loc fname
+    | _ -> sse_field_expr ~loc fname
+  in
+  let fields = List.map (fun arg -> mlid (sse_arg_label arg) loc, arg_expr arg) args in
+  let record =
+    H.Exp.constraint_
+      ~loc
+      (H.Exp.record ~loc fields None)
+      (H.Typ.constr ~loc (mlid name loc) [])
+  in
+  let r_str = mstr "r" loc in
+  let r_id = mlid "r" loc in
+  H.Exp.fun_
+    ~loc
+    Nolabel
+    None
+    (sse_e_pat loc)
+    (H.Exp.let_
+       ~loc
+       Nonrecursive
+       [ H.Vb.mk ~loc (H.Pat.var ~loc r_str) record ]
+       (H.Exp.sequence
+          ~loc
+          (H.Exp.assert_
+             ~loc
+             (eq_expr
+                ~loc
+                (H.Exp.field ~loc (H.Exp.ident ~loc r_id) (mlid "data" loc))
+                (sse_field_expr ~loc "data")))
+          (H.Exp.ident ~loc r_id)))
+;;
+
+let gen_sse_variant_of_fn ~loc ctors =
+  let en_str = mstr "en" loc in
+  let en_id = mlid "en" loc in
+  let en_expr =
+    H.Exp.match_
+      ~loc
+      (sse_field_expr ~loc "event")
+      [ H.Exp.case
+          (H.Pat.construct ~loc (mlid "Some" loc) (Some (H.Pat.var ~loc (mstr "s" loc))))
+          (H.Exp.ident ~loc (mlid "s" loc))
+      ; H.Exp.case
+          (H.Pat.construct ~loc (mlid "None" loc) None)
+          (H.Exp.constant ~loc (H.Const.string ~loc "message"))
+      ]
+  in
+  let case c =
+    let body =
+      match c.vpayload with
+      | Some _ ->
+        H.Exp.construct ~loc (mlid c.vname loc) (Some (sse_field_expr ~loc "data"))
+      | None -> H.Exp.construct ~loc (mlid c.vname loc) None
+    in
+    H.Exp.case (H.Pat.constant ~loc (H.Const.string ~loc c.vevent)) body
+  in
+  let unknown =
+    H.Exp.case
+      (H.Pat.var ~loc (mstr "other" loc))
+      (H.Exp.apply
+         ~loc
+         (H.Exp.ident ~loc (mlid "invalid_arg" loc))
+         [ ( Nolabel
+           , H.Exp.apply
+               ~loc
+               (H.Exp.ident ~loc (mpath [ "Printf"; "sprintf" ] loc))
+               [ ( Nolabel
+                 , H.Exp.constant
+                     ~loc
+                     (H.Const.string ~loc "ax_sse: unknown SSE event %S") )
+               ; Nolabel, H.Exp.ident ~loc (mlid "other" loc)
+               ] )
+         ])
+  in
+  H.Exp.fun_
+    ~loc
+    Nolabel
+    None
+    (sse_e_pat loc)
+    (H.Exp.let_
+       ~loc
+       Nonrecursive
+       [ H.Vb.mk ~loc (H.Pat.var ~loc en_str) en_expr ]
+       (H.Exp.match_ ~loc (H.Exp.ident ~loc en_id) (List.map case ctors @ [ unknown ])))
+;;
+
+let gen_sse_variant_fn ~loc name ctors =
+  let x_str = mstr "x" loc in
+  let x_id = mlid "x" loc in
+  let x_ty = H.Typ.constr ~loc (mlid name loc) [] in
+  let sse_event = mpath [ "Ax_types"; "Sse"; "event" ] loc in
+  let data_expr c =
+    match c.vpayload with
+    | Some p -> H.Exp.ident ~loc (mlid p loc)
+    | None -> H.Exp.constant ~loc (H.Const.string ~loc "")
+  in
+  let case c =
+    let pat =
+      match c.vpayload with
+      | Some p ->
+        H.Pat.construct ~loc (mlid c.vname loc) (Some (H.Pat.var ~loc (mstr p loc)))
+      | None -> H.Pat.construct ~loc (mlid c.vname loc) None
+    in
+    let app =
+      H.Exp.apply
+        ~loc
+        (H.Exp.ident ~loc sse_event)
+        [ Labelled "event", H.Exp.constant ~loc (H.Const.string ~loc c.vevent)
+        ; Nolabel, data_expr c
+        ]
+    in
+    let e_id = mlid "e" loc in
+    H.Exp.case
+      pat
+      (H.Exp.let_
+         ~loc
+         Nonrecursive
+         [ H.Vb.mk ~loc (H.Pat.var ~loc (mstr "e" loc)) app ]
+         (H.Exp.sequence
+            ~loc
+            (H.Exp.assert_
+               ~loc
+               (eq_expr
+                  ~loc
+                  (H.Exp.field ~loc (H.Exp.ident ~loc e_id) (mlid "data" loc))
+                  (data_expr c)))
+            (H.Exp.ident ~loc e_id)))
+  in
+  let match_expr = H.Exp.match_ ~loc (H.Exp.ident ~loc x_id) (List.map case ctors) in
+  H.Exp.fun_
+    ~loc
+    Nolabel
+    None
+    (H.Pat.constraint_ ~loc (H.Pat.var ~loc x_str) x_ty)
+    match_expr
+;;
+
 let str_decl_sse td =
   let loc = td.ptype_loc in
   if td.ptype_params <> []
   then AL.raise_errorf ~loc "[@@deriving ax_sse] does not support type parameters"
   else (
-    let args = sse_args_of_decl td in
+    let name = td.ptype_name.txt in
+    let to_fn, of_fn =
+      match sse_shape_of_decl td with
+      | Sse_record args -> gen_sse_fn ~loc name args, gen_sse_of_fn ~loc name args
+      | Sse_variant ctors ->
+        gen_sse_variant_fn ~loc name ctors, gen_sse_variant_of_fn ~loc ctors
+    in
     [ H.Str.value
         ~loc
         Nonrecursive
         [ H.Vb.mk
             ~loc
             (H.Pat.var ~loc (mstr "to_sse_event" loc))
-            (H.Exp.constraint_
-               ~loc
-               (gen_sse_fn ~loc td.ptype_name.txt args)
-               (sse_fn_ty ~loc td.ptype_name.txt))
+            (H.Exp.constraint_ ~loc to_fn (sse_fn_ty ~loc name))
+        ]
+    ; H.Str.value
+        ~loc
+        Nonrecursive
+        [ H.Vb.mk
+            ~loc
+            (H.Pat.var ~loc (mstr "of_sse_event" loc))
+            (H.Exp.constraint_ ~loc of_fn (sse_of_fn_ty ~loc name))
         ]
     ])
 ;;
 
 let sig_decl_sse td =
   let loc = td.ptype_loc in
-  let ty = sse_fn_ty ~loc td.ptype_name.txt in
-  [ H.Sig.value ~loc (H.Val.mk ~loc (mstr "to_sse_event" loc) ty) ]
+  let name = td.ptype_name.txt in
+  [ H.Sig.value ~loc (H.Val.mk ~loc (mstr "to_sse_event" loc) (sse_fn_ty ~loc name))
+  ; H.Sig.value ~loc (H.Val.mk ~loc (mstr "of_sse_event" loc) (sse_of_fn_ty ~loc name))
+  ]
 ;;
 
 let str_sse_gen ~ctxt ((_rf, tds) : rec_flag * type_declaration list) =

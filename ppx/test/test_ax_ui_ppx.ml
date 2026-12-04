@@ -196,6 +196,111 @@ let%expect_test "ax_sse rejects negative retry_ms" =
   [%expect {| Sse.event: retry_ms must be >= 0 |}]
 ;;
 
+module Sse_evt = struct
+  type t =
+    | Started of string
+    | StepComplete of string
+    | Done
+  [@@deriving ax_sse]
+end
+
+let%expect_test "ax_sse variant constructors map to events" =
+  print_endline (show_sse (Sse_evt.to_sse_event (Sse_evt.Started "api-1")));
+  print_endline (show_sse (Sse_evt.to_sse_event (Sse_evt.StepComplete "halfway")));
+  print_endline (show_sse (Sse_evt.to_sse_event Sse_evt.Done));
+  [%expect
+    {|
+    Sse.event ~data:"api-1" ~event:Some "started" ~id:None ~retry_ms:None
+    Sse.event ~data:"halfway" ~event:Some "stepcomplete" ~id:None ~retry_ms:None
+    Sse.event ~data:"" ~event:Some "done" ~id:None ~retry_ms:None
+    |}]
+;;
+
+let show_sse_msg m =
+  let opt = function
+    | Some s -> s
+    | None -> "-"
+  in
+  Printf.printf
+    "data=%S event=%s id=%s retry=%s\n"
+    m.Sse_msg.data
+    (opt m.Sse_msg.event)
+    (opt m.Sse_msg.id)
+    (match m.Sse_msg.retry_ms with
+     | Some n -> string_of_int n
+     | None -> "-")
+;;
+
+let%expect_test "ax_sse record of_sse_event round-trips" =
+  let ev = Ax_types.Sse.event ~event:"tick" ~id:"42" ~retry_ms:250 "hello\nworld" in
+  show_sse_msg (Sse_msg.of_sse_event ev);
+  let ev2 = Ax_types.Sse.event "bare" in
+  show_sse_msg (Sse_msg.of_sse_event ev2);
+  [%expect
+    {|
+    data="hello\nworld" event=tick id=42 retry=250
+    data="bare" event=- id=- retry=-
+    |}]
+;;
+
+let%expect_test "ax_sse record of_sse_event requires non-option fields" =
+  (try
+     ignore (Sse_fixed.of_sse_event (Ax_types.Sse.event ~event:"alert" ~retry_ms:5 "x"));
+     print_endline "no error"
+   with
+   | Invalid_argument m -> print_endline m);
+  (try
+     ignore (Sse_fixed.of_sse_event (Ax_types.Sse.event ~retry_ms:5 "x"));
+     print_endline "no error"
+   with
+   | Invalid_argument m -> print_endline m);
+  [%expect
+    {|
+    no error
+    ax_sse: missing required SSE field "event"
+    |}]
+;;
+
+let show_evt v =
+  match v with
+  | Sse_evt.Started p -> "Started " ^ p
+  | Sse_evt.StepComplete p -> "StepComplete " ^ p
+  | Sse_evt.Done -> "Done"
+;;
+
+let%expect_test "ax_sse variant of_sse_event decodes by event name" =
+  print_endline
+    (show_evt (Sse_evt.of_sse_event (Ax_types.Sse.event ~event:"started" "api-9")));
+  print_endline
+    (show_evt (Sse_evt.of_sse_event (Ax_types.Sse.event ~event:"stepcomplete" "half")));
+  print_endline
+    (show_evt (Sse_evt.of_sse_event (Ax_types.Sse.event ~event:"done" "ignored")));
+  [%expect
+    {|
+    Started api-9
+    StepComplete half
+    Done
+    |}]
+;;
+
+let%expect_test "ax_sse variant of_sse_event rejects unknown events" =
+  (try
+     ignore (Sse_evt.of_sse_event (Ax_types.Sse.event ~event:"bogus" "x"));
+     print_endline "no error"
+   with
+   | Invalid_argument m -> print_endline m);
+  (try
+     ignore (Sse_evt.of_sse_event (Ax_types.Sse.event "x"));
+     print_endline "no error"
+   with
+   | Invalid_argument m -> print_endline m);
+  [%expect
+    {|
+    ax_sse: unknown SSE event "bogus"
+    ax_sse: unknown SSE event "message"
+    |}]
+;;
+
 let file_contains file needle =
   let ic = open_in_bin file in
   let len = in_channel_length ic in
@@ -289,6 +394,9 @@ let%expect_test "derivers reject invalid declarations" =
     ; "ax_sse_no_data", "type t = { event : string option } [@@deriving ax_sse]\n"
     ; ( "ax_sse_bad_field"
       , "type t = { data : string; retry_ms : string } [@@deriving ax_sse]\n" )
+    ; "ax_sse_variant_bad_payload", "type t = A of int [@@deriving ax_sse]\n"
+    ; "ax_sse_variant_tuple", "type t = A of string * string [@@deriving ax_sse]\n"
+    ; "ax_sse_variant_record", "type t = A of { data : string } [@@deriving ax_sse]\n"
     ; "ax_routes_nonvariant", "type t = { x : string } [@@deriving ax_routes]\n"
     ; "ax_routes_const_ctor", "type t = A | B [@@deriving ax_routes]\n"
     ; "ax_routes_bad_payload", "type t = A of int * string [@@deriving ax_routes]\n"
@@ -354,7 +462,7 @@ let%expect_test "derivers reject invalid declarations" =
     File "ax_sse_nonrecord.ml", line 1, characters 0-32:
     1 | type t = int [@@deriving ax_sse]
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    Error: [@deriving ax_sse] expects a record type
+    Error: [@deriving ax_sse] expects a record or variant type
     ### ax_sse_params
     File "ax_sse_params.ml", line 1, characters 0-49:
     1 | type 'a t = { data : string } [@@deriving ax_sse]
@@ -370,6 +478,21 @@ let%expect_test "derivers reject invalid declarations" =
     1 | type t = { data : string; retry_ms : string } [@@deriving ax_sse]
                                   ^^^^^^^^^^^^^^^^^
     Error: [@deriving ax_sse] field [retry_ms] needs type [string], [string option], [int], or [int option]; [data : string] is required and [event]/[id] take string types while [retry_ms] takes int types
+    ### ax_sse_variant_bad_payload
+    File "ax_sse_variant_bad_payload.ml", line 1, characters 9-17:
+    1 | type t = A of int [@@deriving ax_sse]
+                 ^^^^^^^^
+    Error: [@deriving ax_sse] constructor [A] needs no arguments or a single [string] payload (the SSE data field)
+    ### ax_sse_variant_tuple
+    File "ax_sse_variant_tuple.ml", line 1, characters 9-29:
+    1 | type t = A of string * string [@@deriving ax_sse]
+                 ^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_sse] constructor [A] needs no arguments or a single [string] payload (the SSE data field)
+    ### ax_sse_variant_record
+    File "ax_sse_variant_record.ml", line 1, characters 9-31:
+    1 | type t = A of { data : string } [@@deriving ax_sse]
+                 ^^^^^^^^^^^^^^^^^^^^^^
+    Error: [@deriving ax_sse] constructor [A] inline record payloads are not supported; use no payload or a single [string] payload
     ### ax_routes_nonvariant
     File "ax_routes_nonvariant.ml", line 1, characters 0-46:
     1 | type t = { x : string } [@@deriving ax_routes]

@@ -124,22 +124,60 @@ attribute syntax over `[@@deriving]` composition.
 ### Implemented: `[@@deriving ax_sse]`
 
 Registered the same way (`Deriving.add` + `Generator.V2.make_noarg`,
-str + sig). Applied to a record describing an SSE payload — required
-`data : string`, optional `event`/`id` (`string` or `string option`),
-optional `retry_ms` (`int` or `int option`) — it generates:
+str + sig). Two declaration shapes are accepted, both generating a
+matched encode/decode pair:
 
 ```ocaml
 val to_sse_event : t -> Ax_types.Sse.event
+val of_sse_event : Ax_types.Sse.event -> t
 ```
 
-`string`/`int` fields are passed as `~event:`/`~id:`/`~retry_ms:`
-(always present); `string option`/`int option` fields are forwarded as
-`?event:`/`?id:`/`?retry_ms:` verbatim. The body delegates to the
-`Ax_types.Sse.event` smart constructor, preserving its
-`Invalid_argument` airlocks on CR/LF/NUL in `event`/`id` and negative
-`retry_ms`; a paired `assert` checks `data` round-trips verbatim.
-Rejections: other field names/types, non-record kinds, empty records,
-type parameters, multi-declaration groups.
+**Record shape** — a record describing an SSE payload: required
+`data : string`, optional `event`/`id` (`string` or `string option`),
+optional `retry_ms` (`int` or `int option`). `string`/`int` fields are
+passed as `~event:`/`~id:`/`~retry_ms:` (always present);
+`string option`/`int option` fields are forwarded as `?event:`/`?id:`/
+`?retry_ms:` verbatim.
+
+**Variant shape** — a non-empty variant where each constructor maps to
+one SSE event: the constructor name lowercased via
+`String.lowercase_ascii` becomes the `event` field, a single `string`
+payload becomes `data`, and a payload-free constructor emits `data:""`.
+
+```ocaml
+type deploy_event =
+  | Started of string
+  | Step of string
+  | Done
+[@@deriving ax_sse]
+(* Started "api-1"  -> Sse.event ~event:"started" ~data:"api-1"
+   Done             -> Sse.event ~event:"done" ~data:"" *)
+```
+
+Variant constructors with other payload shapes — non-`string` types,
+arity ≠ 1, tuples, or inline records — are rejected with a located
+error at the constructor.
+
+Both shapes delegate to the `Ax_types.Sse.event` smart constructor,
+preserving its `Invalid_argument` airlocks on CR/LF/NUL in `event`/`id`
+and negative `retry_ms`; a paired `assert` checks `data` round-trips
+verbatim. Rejections: other field names/types, invalid variant payload
+shapes, non-record/non-variant kinds, empty records/variants, type
+parameters, multi-declaration groups.
+
+`of_sse_event` inverts `to_sse_event`. For records, `data` maps to the
+required `data` field; `event`, `id`, and `retry_ms` feed the
+corresponding fields — a non-option field (`string`/`int`) requires
+the SSE field to be present and raises
+`Invalid_argument "ax_sse: missing required SSE field \"<name>\""`
+otherwise, while `string option`/`int option` fields pass through
+verbatim. For variants, the event name — `e.event`, or `"message"`
+when absent per the SSE spec — selects the constructor by its
+lowercased name; an unmatched name raises
+`Invalid_argument "ax_sse: unknown SSE event \"<name>\""`. Variant
+decode is lossy for constant constructors (incoming `data` is
+discarded) and for events carrying `id`/`retry_ms` (the variant
+encoder never emits them).
 
 ### Implemented: `[@@deriving ax_routes]`
 

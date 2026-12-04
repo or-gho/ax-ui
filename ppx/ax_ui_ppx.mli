@@ -17,16 +17,41 @@
     [string option] fields yield [None] when the key is absent.
 
     [ax_sse] — the [ax.sse] server-sent-events helper. Applying
-    [[@@deriving ax_sse]] to a record describing an SSE payload generates:
+    [[@@deriving ax_sse]] to a record describing an SSE payload, or to
+    a non-empty variant, generates a matched encode/decode pair:
 
-    {[ val to_sse_event : t -> Ax_types.Sse.event ]}
+    {[ val to_sse_event : t -> Ax_types.Sse.event
+       val of_sse_event : Ax_types.Sse.event -> t ]}
 
-    Field contract: a required [data : string] field is mandatory; [event]
-    and [id] accept [string] (passed as [~event]/[~id], always present) or
-    [string option] (passed as [?event]/[?id], forwarded verbatim); [retry_ms]
-    accepts [int] or [int option] likewise. Other field names, non-record
-    kinds, empty records, type parameters, and multi-declaration groups are
-    rejected with a located error.
+    Record contract: a required [data : string] field is mandatory;
+    [event] and [id] accept [string] (passed as [~event]/[~id], always
+    present) or [string option] (passed as [?event]/[?id], forwarded
+    verbatim); [retry_ms] accepts [int] or [int option] likewise.
+
+    Variant contract: each constructor maps to one SSE event — the
+    constructor name lowercased via [String.lowercase_ascii] becomes
+    the [event] field, a single [string] payload becomes [data], and a
+    payload-free constructor emits [data:""]. Constructors with other
+    payload shapes (non-[string], tuples, inline records) are rejected
+    with a located error at the constructor.
+
+    Decoder contract: [of_sse_event] inverts [to_sse_event]. For
+    records, [data] maps to the required [data] field; [event], [id],
+    and [retry_ms] feed the corresponding fields — a non-option field
+    ([string]/[int]) requires the SSE field to be present and raises
+    [Invalid_argument "ax_sse: missing required SSE field \"<name>\""]
+    otherwise, while [string option]/[int option] fields pass through
+    verbatim. For variants, the event name — [e.event], or ["message"]
+    when absent per the SSE spec — selects the constructor by its
+    lowercased name; an unmatched name raises [Invalid_argument
+    "ax_sse: unknown SSE event \"<name>\""]. Round-trip note: variant
+    decode is lossy for constant constructors (incoming [data] is
+    discarded) and for events carrying [id]/[retry_ms] (the variant
+    encoder never emits them).
+
+    Other field names, invalid payload shapes, empty records/variants,
+    non-record/non-variant kinds, type parameters, and multi-declaration
+    groups are rejected with a located error.
 
     The generated body delegates to the [Ax_types.Sse.event] smart
     constructor, preserving its airlocks: CR, LF, or NUL in [event]/[id], and
