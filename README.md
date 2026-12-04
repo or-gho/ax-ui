@@ -4,7 +4,7 @@ Typed UI library for the [`ax`](https://github.com/or-gho/ax) web framework:
 pure HTML/CSS node trees, reactive signals, client-side routing, and a
 pluggable DOM backend — with an optional PPX package for syntactic sugar.
 
-**Status:** `0.1.0~preview` — preview release; APIs may change before `0.1.0`.
+**Status:** `0.2.0~preview` — preview release; APIs may change before `0.2.0`.
 
 ## Packages
 
