@@ -7,11 +7,8 @@ let mount target node doc =
   (target, node) :: List.filter (fun (t, _) -> t <> target) doc
 ;;
 
-let mounted_html target doc =
-  match List.assoc_opt target doc with
-  | Some node -> Some (Ax_html.render node)
-  | None -> None
-;;
+let mounted target doc = List.assoc_opt target doc
+let mounted_html target doc = Option.map Ax_html.render (mounted target doc)
 
 let unmount target doc =
   assert (String.trim target <> "");

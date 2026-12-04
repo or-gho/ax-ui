@@ -95,3 +95,30 @@ let%expect_test "ax_dom update transforms mounted node, no-op when absent" =
       noop=true
     |}]
 ;;
+
+let%expect_test "ax_dom mounted returns node option across states" =
+  let doc =
+    Ax_dom.create () |> Ax_dom.mount "#app" (Ax_html.el "p" [ Ax_html.text "v1" ])
+  in
+  let show label doc target =
+    Printf.printf
+      "%s=%s\n"
+      label
+      (match Ax_dom.mounted target doc with
+       | Some n -> Ax_html.render n
+       | None -> "none")
+  in
+  show "present" doc "#app";
+  show "missing" doc "#nope";
+  let doc = Ax_dom.unmount "#app" doc in
+  show "unmounted" doc "#app";
+  let doc = Ax_dom.mount "#app" (Ax_html.el "p" [ Ax_html.text "v2" ]) doc in
+  show "remounted" doc "#app";
+  [%expect
+    {|
+      present=<p>v1</p>
+      missing=none
+      unmounted=none
+      remounted=<p>v2</p>
+    |}]
+;;

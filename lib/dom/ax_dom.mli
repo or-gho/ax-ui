@@ -27,6 +27,17 @@ val create : unit -> doc
     Some (Ax_html.render node)]. *)
 val mount : string -> Ax_html.node -> doc -> doc
 
+(** [mounted target doc] returns the node mounted at [target], or
+    [None] when nothing is mounted there. Unlike [mounted_html] it
+    returns the tree itself, so callers can inspect or transform it
+    (e.g. with [update]) without round-tripping through rendered
+    HTML.
+
+    Postcondition: [mounted target doc = Some n] iff [target] is
+    mounted with node [n]; [mounted_html target doc =
+    Option.map Ax_html.render (mounted target doc)] by construction. *)
+val mounted : string -> doc -> Ax_html.node option
+
 (** [mounted_html target doc] returns [Some html] where [html] is
     [Ax_html.render] of the tree mounted at [target], or [None] when
     nothing is mounted there.
