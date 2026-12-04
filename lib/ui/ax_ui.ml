@@ -261,6 +261,17 @@ let add_class name node =
   else set_attr "class" (String.concat " " (classes_of node @ [ name ])) node
 ;;
 
+let remove_class name node =
+  assert (name <> "" && not (String.contains name ' '));
+  if (not (is_el node)) || not (has_class name node)
+  then node
+  else (
+    let rest = List.filter (fun t -> t <> name) (classes_of node) in
+    if rest = []
+    then remove_attr "class" node
+    else set_attr "class" (String.concat " " rest) node)
+;;
+
 let route_label meth pattern =
   match Ax_router.Path_pattern.compile pattern with
   | Error e -> Error e

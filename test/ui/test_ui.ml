@@ -722,6 +722,43 @@ let%expect_test "add_class merges tokens into a single class attr" =
     |}]
 ;;
 
+let%expect_test "remove_class drops tokens and cleans empty class" =
+  let layered =
+    Ax_ui.el "div" []
+    |> Ax_ui.attr "class" "box  active"
+    |> Ax_ui.with_style (Ax_style.class_ "card")
+  in
+  let show name n =
+    Printf.printf
+      "%s: [%s] has_active=%b\n"
+      name
+      (String.concat "," (Ax_ui.classes_of n))
+      (Ax_ui.has_class "active" n)
+  in
+  show "multi" (Ax_ui.remove_class "active" layered);
+  let emptied =
+    Ax_ui.remove_class
+      "box"
+      (Ax_ui.remove_class "active" (Ax_ui.remove_class "card" layered))
+  in
+  show "last" emptied;
+  Printf.printf
+    "last_attr=%s\n"
+    (match Ax_ui.get_attr "class" emptied with
+     | Some v -> v
+     | None -> "-");
+  show "absent" (Ax_ui.remove_class "missing" layered);
+  show "text" (Ax_ui.remove_class "x" (Ax_ui.text "t"));
+  [%expect
+    {|
+    multi: [box,card] has_active=false
+    last: [] has_active=false
+    last_attr=-
+    absent: [box,active,card] has_active=true
+    text: [] has_active=false
+    |}]
+;;
+
 let%expect_test "route_label validates pattern and formats method" =
   print_endline
     (match Ax_ui.route_label Ax_types.Method.Get "/users/:id" with

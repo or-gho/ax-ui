@@ -321,6 +321,24 @@ val classes_of : node -> string list
     present or [node] is [Text]. *)
 val add_class : string -> node -> node
 
+(** [remove_class name node] removes the class token [name] from
+    [node]'s [class] attribute — the removal counterpart of
+    [add_class]. [name] must be a single non-empty token without
+    spaces (asserted, same precondition as [add_class]). All other
+    class tokens are preserved in order and the result carries at
+    most one merged [class] attribute; when no tokens remain the
+    [class] attribute is dropped entirely via [remove_attr] (no
+    empty [class=""] left behind). [Text] nodes and nodes not
+    carrying [name] are returned unchanged.
+
+    Postcondition: for an [El] carrying [name], [classes_of
+    (remove_class name node) = List.filter ((<>) name)
+    (classes_of node)]; when that list is empty the result has no
+    [class] attribute at all ([get_attr "class" _ = None]); when
+    [name] was absent or [node] is [Text], the result equals
+    [node]. *)
+val remove_class : string -> node -> node
+
 (** [route_label method pattern] validates [pattern] as an
     [Ax_router.Path_pattern] and, on success, returns its canonical
     display form [METHOD pattern] (e.g. [GET /users/:id]) for UI route
