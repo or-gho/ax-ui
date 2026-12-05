@@ -80,3 +80,46 @@ let%expect_test "ax_html remove_attr drops names and keeps order" =
   print_endline (Ax_html.render node);
   [%expect {| <div id="i" title="t"></div> |}]
 ;;
+
+let%expect_test "ax_html void elements emit no close tag" =
+  let input =
+    Ax_html.el "input" [] |> Ax_html.attr "type" "text" |> Ax_html.attr "name" "email"
+  in
+  let br = Ax_html.el "br" [] in
+  let img =
+    Ax_html.el "img" [] |> Ax_html.attr "src" "a.png" |> Ax_html.attr "alt" "a&b"
+  in
+  let meta = Ax_html.el "meta" [] |> Ax_html.attr "charset" "utf-8" in
+  print_endline (Ax_html.render input);
+  print_endline (Ax_html.render br);
+  print_endline (Ax_html.render img);
+  print_endline (Ax_html.render meta);
+  let mixed = Ax_html.el "div" [ input; br; Ax_html.el "span" [ Ax_html.text "x" ] ] in
+  print_endline (Ax_html.render mixed);
+  [%expect
+    {|
+    <input type="text" name="email">
+    <br>
+    <img src="a.png" alt="a&amp;b">
+    <meta charset="utf-8">
+    <div><input type="text" name="email"><br><span>x</span></div>
+    |}]
+;;
+
+let%expect_test "ax_html void element with children raises" =
+  let bad = Ax_html.el "input" [ Ax_html.text "oops" ] in
+  print_endline
+    (string_of_bool
+       (try
+          ignore (Ax_html.render bad);
+          false
+        with
+        | Assert_failure _ -> true));
+  [%expect {| true |}]
+;;
+
+let%expect_test "ax_html void check is case-insensitive" =
+  let upper = Ax_html.el "BR" [] in
+  print_endline (Ax_html.render upper);
+  [%expect {| <BR> |}]
+;;

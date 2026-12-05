@@ -806,7 +806,7 @@ let%expect_test "ax.html decodes entities in text" =
 let%expect_test "ax.html single-quoted attrs and self-closing" =
   let node = [%html {|<div data-x='1'><hr/></div>|}] in
   print_endline (Ax_ui.render node);
-  [%expect {| <div data-x="1"><hr></hr></div> |}]
+  [%expect {| <div data-x="1"><hr></div> |}]
 ;;
 
 let%expect_test "ax.html text-only payload" =

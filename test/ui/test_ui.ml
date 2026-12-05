@@ -714,7 +714,7 @@ let%expect_test "add_class merges tokens into a single class attr" =
   show "text" (Ax_ui.add_class "x" (Ax_ui.text "t"));
   [%expect
     {|
-    fresh: <hr class="fresh"></hr>
+    fresh: <hr class="fresh">
     plain: <div class="box active x"></div>
     layered: <div class="box active card fresh"></div>
     dup: <div class="box  active"></div>

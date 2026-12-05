@@ -66,6 +66,26 @@ let escape_into buf escape s =
   loop 0 0
 ;;
 
+let void_tags =
+  [ "area"
+  ; "base"
+  ; "br"
+  ; "col"
+  ; "embed"
+  ; "hr"
+  ; "img"
+  ; "input"
+  ; "link"
+  ; "meta"
+  ; "param"
+  ; "source"
+  ; "track"
+  ; "wbr"
+  ]
+;;
+
+let is_void tag = List.mem (String.lowercase_ascii tag) void_tags
+
 let to_buffer buf node =
   let rec go = function
     | Text s -> escape_into buf escape_text s
@@ -83,10 +103,15 @@ let to_buffer buf node =
            Buffer.add_char buf '"')
         attrs;
       Buffer.add_char buf '>';
-      List.iter go children;
-      Buffer.add_string buf "</";
-      Buffer.add_string buf tag;
-      Buffer.add_char buf '>'
+      if is_void tag
+      then (
+        assert (children = []);
+        ())
+      else (
+        List.iter go children;
+        Buffer.add_string buf "</";
+        Buffer.add_string buf tag;
+        Buffer.add_char buf '>')
   in
   go node
 ;;

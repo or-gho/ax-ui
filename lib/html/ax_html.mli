@@ -65,14 +65,20 @@ val remove_attr : string -> node -> node
 (** [render node] serializes [node] to a canonical HTML string. Text
     escapes ampersand and angle brackets; attribute values additionally
     escape double-quote and apostrophe. Attribute names are emitted
-    verbatim. Every [El] emits matched open/close tags in document
-    order. *)
+    verbatim. Void elements ([area], [base], [br], [col], [embed],
+    [hr], [img], [input], [link], [meta], [param], [source], [track],
+    [wbr] — matched case-insensitively) emit only the open tag with no
+    close tag and no children; giving a void element non-empty children
+    is a contract violation ([Assert_failure]). All other [El] nodes
+    emit matched open/close tags in document order. *)
 val render : node -> string
 
 (** [to_buffer buf node] serializes [node] into the caller-supplied
     [Buffer.t], appending to any existing contents — it never clears or
-    replaces [buf]. Escaping rules are identical to [render].
+    replaces [buf]. Escaping and void-element rules are identical to
+    [render].
 
+    Precondition: no void element carries children (see [render]).
     Postcondition: [Buffer.contents buf] after the call equals its
     prior contents followed by [render node]. *)
 val to_buffer : Buffer.t -> node -> unit
