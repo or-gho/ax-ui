@@ -1803,3 +1803,60 @@ let%expect_test "qcheck: mvu state equals pure update fold" =
 qcheck ok
 |}]
 ;;
+
+let%expect_test "pp_route_result prints all variants" =
+  let tbl =
+    match
+      Ax_ui.routes
+        [ Ax_types.Method.Get, "/", "home"
+        ; Ax_types.Method.Get, "/users/:id", "user"
+        ; Ax_types.Method.Post, "/users", "create"
+        ]
+    with
+    | Ok t -> t
+    | Error e -> failwith e
+  in
+  let show name r =
+    let buf = Buffer.create 64 in
+    let fmt = Format.formatter_of_buffer buf in
+    Ax_ui.pp_route_result ~pp_value:(fun fmt v -> Format.pp_print_string fmt v) fmt r;
+    Format.pp_print_flush fmt ();
+    Printf.printf "%s=%s\n" name (Buffer.contents buf)
+  in
+  show "root" (Ax_ui.route_lookup tbl Ax_types.Method.Get "/");
+  show "param" (Ax_ui.route_lookup tbl Ax_types.Method.Get "/users/42");
+  show "post" (Ax_ui.route_lookup tbl Ax_types.Method.Post "/users");
+  show "miss" (Ax_ui.route_lookup tbl Ax_types.Method.Get "/nope");
+  show "wrong_m" (Ax_ui.route_lookup tbl Ax_types.Method.Delete "/users/42");
+  [%expect
+    {|
+    root=Matched (home, Params.of_list [])
+    param=Matched (user, Params.of_list [("id", "42")])
+    post=Matched (create, Params.of_list [])
+    miss=No_route
+    wrong_m=Method_not_allowed [GET]
+    |}]
+;;
+
+let%expect_test "route_result printers: default and debug string" =
+  let matched = Ax_ui.Matched ("user", Ax_router.Params.empty) in
+  let no_route = Ax_ui.No_route in
+  let mma = Ax_ui.Method_not_allowed [ Ax_types.Method.Get; Ax_types.Method.Post ] in
+  print_endline (Ax_ui.route_result_to_debug_string matched);
+  print_endline (Ax_ui.route_result_to_debug_string ~pp_value:(fun v -> v) matched);
+  print_endline (Ax_ui.route_result_to_debug_string no_route);
+  print_endline (Ax_ui.route_result_to_debug_string mma);
+  let buf = Buffer.create 64 in
+  let fmt = Format.formatter_of_buffer buf in
+  Ax_ui.pp_route_result fmt matched;
+  Format.pp_print_flush fmt ();
+  print_endline (Buffer.contents buf);
+  [%expect
+    {|
+    Matched (<value>, Params.of_list [])
+    Matched (user, Params.of_list [])
+    No_route
+    Method_not_allowed [GET; POST]
+    Matched (<value>, Params.of_list [])
+    |}]
+;;

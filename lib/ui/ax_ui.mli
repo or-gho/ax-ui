@@ -407,6 +407,31 @@ val routes : (Ax_types.Method.t * string * 'a) list -> ('a routes, string) resul
     matched [path] yielding params [ps]. *)
 val route_lookup : 'a routes -> Ax_types.Method.t -> string -> 'a route_result
 
+(** [pp_route_result ?pp_value fmt r] pretty-prints an
+    ['a route_result] for diagnostics and snapshot tests.
+    [Matched (v, params)] prints [Matched (<v>, <params>)] where
+    [<v>] goes through [pp_value] (default: the literal [<value>],
+    since 'a is opaque) and [<params>] through
+    [Ax_router.Params.pp]; [No_route] and
+    [Method_not_allowed ms] print their constructors with the
+    registered methods via [Ax_types.Method.pp]. Deterministic and
+    single-line — safe for [%expect] snapshots via
+    [Format.asprintf]-style capture or [Buffer].
+
+    Postcondition: the output names the constructor of [r] and, for
+    [Matched], includes every param name/value pair. *)
+val pp_route_result
+  :  ?pp_value:(Format.formatter -> 'a -> unit)
+  -> Format.formatter
+  -> 'a route_result
+  -> unit
+
+(** [route_result_to_debug_string ?pp_value r] is
+    [pp_route_result] rendered to a [string] via an internal
+    formatter. [pp_value] maps the matched value to its printed
+    form (default: the literal [<value>]). *)
+val route_result_to_debug_string : ?pp_value:('a -> string) -> 'a route_result -> string
+
 (** [tag node] returns the tag name of an [El] node, or [None] for
     [Text].
 

@@ -321,6 +321,34 @@ let route_lookup tbl meth path =
   | Ax_router.Simple.Method_not_allowed ms -> Method_not_allowed ms
 ;;
 
+let pp_route_result ?(pp_value = fun fmt _ -> Format.pp_print_string fmt "<value>") fmt r =
+  match r with
+  | Matched (value, params) ->
+    Format.pp_print_string fmt "Matched (";
+    pp_value fmt value;
+    Format.pp_print_string fmt ", ";
+    Ax_router.Params.pp fmt params;
+    Format.pp_print_string fmt ")"
+  | No_route -> Format.pp_print_string fmt "No_route"
+  | Method_not_allowed ms ->
+    Format.pp_print_string fmt "Method_not_allowed [";
+    Format.pp_print_list
+      ~pp_sep:(fun fmt () -> Format.pp_print_string fmt "; ")
+      Ax_types.Method.pp
+      fmt
+      ms;
+    Format.pp_print_string fmt "]"
+;;
+
+let route_result_to_debug_string ?(pp_value = fun _ -> "<value>") r =
+  let buf = Buffer.create 64 in
+  let fmt = Format.formatter_of_buffer buf in
+  let ppv f v = Format.pp_print_string f (pp_value v) in
+  pp_route_result ~pp_value:ppv fmt r;
+  Format.pp_print_flush fmt ();
+  Buffer.contents buf
+;;
+
 let route_response ?(status = Ax_types.Status.ok) ?(styles = []) ~view ~fallback result =
   match result with
   | Matched (value, params) -> render_styled_page ~status ~styles (view value params)
