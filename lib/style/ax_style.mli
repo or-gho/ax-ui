@@ -296,6 +296,65 @@ val scale : scale -> t
     value documented for the constructor. *)
 val line_height : line_height -> t
 
+(** [tokens decls] builds a CSS custom-property payload from ordered
+    [(name, value)] pairs where every [name] is a valid custom property
+    (["--"] followed by an identifier: letters, digits, [-] or [_],
+    not starting with a digit). The result is a [Style] payload, so it
+    flows through [stylesheet]/[hash_class] like any declaration set:
+    emitted as [.<hash> { --name: value; … }], the custom properties
+    inherit to descendants of the element carrying the class. This is
+    the token-layer indirection: recipes and call sites can reference
+    the variables with [css_var] while [tokens] (or [theme]) supplies
+    the concrete values under a scope.
+
+    Precondition: [decls] is non-empty, every name satisfies the custom
+    property grammar above, and every value satisfies the [style]
+    precondition.
+    Postcondition: [value (tokens decls)] is the semicolon-joined
+    [--name: value] list in input order. *)
+val tokens : (string * string) list -> t
+
+(** [css_var name] returns the CSS [var()] reference string for a
+    custom property name, e.g. [css_var "--ax-accent"] =
+    ["var(--ax-accent)"]. The result is meant to be used as a
+    declaration *value* inside [style]/[add_decl] payloads so a rule
+    can consume tokens defined elsewhere by [tokens] or [theme].
+
+    Precondition: [name] satisfies the same custom-property grammar as
+    [tokens].
+    Postcondition: the result is ["var(" ^ name ^ ")"]. *)
+val css_var : string -> string
+
+(** A named theme preset: a complete set of [--ax-*] custom-property
+    tokens plus a [color-scheme] declaration, emitted as one [Style]
+    payload via [tokens] + [combine]. Apply the resulting class to a
+    scope element (e.g. the page root) and reference the tokens with
+    [css_var "--ax-bg"] etc. The palettes mirror the ax-ui-kit
+    showcase's light/dark/warm themes so [preset@1]-style manifests
+    have a canonical upstream target.
+
+    - [Light] — cool-neutral light palette, [color-scheme: light].
+    - [Dark] — slate dark palette, [color-scheme: dark].
+    - [Warm] — warm-paper light palette, [color-scheme: light]. *)
+type theme =
+  | Light (** Cool-neutral light theme. *)
+  | Dark (** Slate dark theme. *)
+  | Warm (** Warm-paper light theme. *)
+
+(** [theme t] builds the named theme's token block: eleven [--ax-*]
+    custom properties ([--ax-bg], [--ax-surface], [--ax-surface-2],
+    [--ax-border], [--ax-border-strong], [--ax-text], [--ax-text-muted],
+    [--ax-accent], [--ax-accent-contrast], [--ax-shadow],
+    [--ax-code-bg]) followed by [color-scheme]. The payload is a [Style]
+    (declarations only), so [stylesheet] emits it as a hashed class rule
+    and [combine] can layer it with other declaration payloads.
+
+    Precondition: none.
+    Postcondition: [attrs (theme t)] is a single [style] attribute
+    whose declaration list is the token table above in the documented
+    order. *)
+val theme : theme -> t
+
 (** [button ?density ?tone ()] builds a button recipe as a [Style]
     payload: inline-flex centering with an 8px gap, 1px solid border,
     8px radius, medium weight, pointer cursor, and no text selection,

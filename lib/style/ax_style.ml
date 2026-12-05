@@ -251,6 +251,98 @@ let line_height = function
   | Relaxed -> style [ "line-height", "1.75" ]
 ;;
 
+(* CSS custom-property ("token") indirection: [tokens] emits a
+   declaration payload of [--name: value] pairs that [stylesheet]
+   turns into a hashed class rule; custom properties inherit, so
+   applying that class to a scope element themes every descendant
+   that references the variables via [css_var]. *)
+
+let ident_char c =
+  (c >= 'a' && c <= 'z')
+  || (c >= 'A' && c <= 'Z')
+  || (c >= '0' && c <= '9')
+  || c = '-'
+  || c = '_'
+;;
+
+let valid_custom_prop name =
+  let n = String.length name in
+  n > 2
+  && String.sub name 0 2 = "--"
+  && (let c = name.[2] in
+      ident_char c && (c < '0' || c > '9'))
+  && not (String.exists (fun c -> not (ident_char c)) (String.sub name 3 (n - 3)))
+;;
+
+let tokens decls =
+  assert (decls <> []);
+  List.iter (fun (name, _) -> assert (valid_custom_prop name)) decls;
+  style decls
+;;
+
+let css_var name =
+  assert (valid_custom_prop name);
+  "var(" ^ name ^ ")"
+;;
+
+type theme =
+  | Light
+  | Dark
+  | Warm
+
+(* Token names are namespaced [--ax-*] so theme blocks cannot collide
+   with author or site variables; [color-scheme] rides along as a
+   regular declaration so form controls/scrollbars follow the theme. *)
+let theme_scheme = function
+  | Light -> "light"
+  | Dark -> "dark"
+  | Warm -> "light"
+;;
+
+let theme_props = function
+  | Light ->
+    [ "--ax-bg", "#f6f7f9"
+    ; "--ax-surface", "#ffffff"
+    ; "--ax-surface-2", "#eef0f4"
+    ; "--ax-border", "#d8dce3"
+    ; "--ax-border-strong", "#b9c0cc"
+    ; "--ax-text", "#1a2230"
+    ; "--ax-text-muted", "#5b6572"
+    ; "--ax-accent", "#4f46e5"
+    ; "--ax-accent-contrast", "#ffffff"
+    ; "--ax-shadow", "0 1px 2px rgb(16 24 40 / 6%), 0 4px 16px rgb(16 24 40 / 5%)"
+    ; "--ax-code-bg", "#eef0f4"
+    ]
+  | Dark ->
+    [ "--ax-bg", "#0f141b"
+    ; "--ax-surface", "#171e28"
+    ; "--ax-surface-2", "#1f2937"
+    ; "--ax-border", "#2c3747"
+    ; "--ax-border-strong", "#3d4c61"
+    ; "--ax-text", "#e6ebf2"
+    ; "--ax-text-muted", "#93a1b5"
+    ; "--ax-accent", "#818cf8"
+    ; "--ax-accent-contrast", "#0f141b"
+    ; "--ax-shadow", "0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%)"
+    ; "--ax-code-bg", "#10161f"
+    ]
+  | Warm ->
+    [ "--ax-bg", "#f4efe7"
+    ; "--ax-surface", "#fbf8f2"
+    ; "--ax-surface-2", "#efe7da"
+    ; "--ax-border", "#ddd0bc"
+    ; "--ax-border-strong", "#c7b394"
+    ; "--ax-text", "#2d2418"
+    ; "--ax-text-muted", "#6f6152"
+    ; "--ax-accent", "#b45309"
+    ; "--ax-accent-contrast", "#fbf8f2"
+    ; "--ax-shadow", "0 1px 2px rgb(80 60 30 / 8%), 0 4px 16px rgb(80 60 30 / 6%)"
+    ; "--ax-code-bg", "#efe7da"
+    ]
+;;
+
+let theme t = combine (tokens (theme_props t)) (style [ "color-scheme", theme_scheme t ])
+
 (* Component recipes compose the token helpers above. The preset
    functions share names with the recipe labels, so private aliases
    keep the lookups reachable inside the optional-argument bodies. *)

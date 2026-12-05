@@ -390,3 +390,57 @@ let%expect_test "ax_style typography tokens compose with recipes" =
     .ax-b57a02ee { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #0284c7; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #0284c7; padding: 8px 12px; font-size: 14px; line-height: 1.5; border-radius: 999px; }
     |}]
 ;;
+
+let%expect_test "ax_style tokens emit custom properties and css_var refs" =
+  let tk =
+    Ax_style.tokens [ "--ax-accent", "#4f46e5"; "--ax-accent-contrast", "#ffffff" ]
+  in
+  let consumer =
+    Ax_style.style
+      [ "color", Ax_style.css_var "--ax-accent"
+      ; "background", Ax_style.css_var "--ax-accent-contrast"
+      ]
+  in
+  Printf.printf "tokens=%s\n" (Ax_style.value tk);
+  Printf.printf "consumer=%s\n" (Ax_style.value consumer);
+  print_endline (Ax_style.stylesheet [ tk; consumer ]);
+  [%expect
+    {|
+    tokens=--ax-accent: #4f46e5; --ax-accent-contrast: #ffffff
+    consumer=color: var(--ax-accent); background: var(--ax-accent-contrast)
+    .ax-73ce857b { --ax-accent: #4f46e5; --ax-accent-contrast: #ffffff; }
+    .ax-5c4ca7f2 { color: var(--ax-accent); background: var(--ax-accent-contrast); }
+    |}]
+;;
+
+let%expect_test "ax_style themes emit token blocks with color-scheme" =
+  List.iter
+    (fun (name, th) ->
+       let v = Ax_style.value (Ax_style.theme th) in
+       Printf.printf "%s len=%d\n" name (String.length v);
+       print_endline v)
+    [ "light", Ax_style.Light; "dark", Ax_style.Dark; "warm", Ax_style.Warm ];
+  print_endline (Ax_style.stylesheet [ Ax_style.theme Ax_style.Dark ]);
+  [%expect
+    {|
+    light len=332
+    --ax-bg: #f6f7f9; --ax-surface: #ffffff; --ax-surface-2: #eef0f4; --ax-border: #d8dce3; --ax-border-strong: #b9c0cc; --ax-text: #1a2230; --ax-text-muted: #5b6572; --ax-accent: #4f46e5; --ax-accent-contrast: #ffffff; --ax-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 4px 16px rgb(16 24 40 / 5%); --ax-code-bg: #eef0f4; color-scheme: light
+    dark len=327
+    --ax-bg: #0f141b; --ax-surface: #171e28; --ax-surface-2: #1f2937; --ax-border: #2c3747; --ax-border-strong: #3d4c61; --ax-text: #e6ebf2; --ax-text-muted: #93a1b5; --ax-accent: #818cf8; --ax-accent-contrast: #0f141b; --ax-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%); --ax-code-bg: #10161f; color-scheme: dark
+    warm len=332
+    --ax-bg: #f4efe7; --ax-surface: #fbf8f2; --ax-surface-2: #efe7da; --ax-border: #ddd0bc; --ax-border-strong: #c7b394; --ax-text: #2d2418; --ax-text-muted: #6f6152; --ax-accent: #b45309; --ax-accent-contrast: #fbf8f2; --ax-shadow: 0 1px 2px rgb(80 60 30 / 8%), 0 4px 16px rgb(80 60 30 / 6%); --ax-code-bg: #efe7da; color-scheme: light
+    .ax-41a57b8a { --ax-bg: #0f141b; --ax-surface: #171e28; --ax-surface-2: #1f2937; --ax-border: #2c3747; --ax-border-strong: #3d4c61; --ax-text: #e6ebf2; --ax-text-muted: #93a1b5; --ax-accent: #818cf8; --ax-accent-contrast: #0f141b; --ax-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%); --ax-code-bg: #10161f; color-scheme: dark; }
+    |}]
+;;
+
+let%expect_test "ax_style theme composes under combine and stays deterministic" =
+  let dark = Ax_style.theme Ax_style.Dark in
+  let card_on_dark = Ax_style.combine (Ax_style.card ~surface:Ax_style.Card ()) dark in
+  let h1 = Ax_style.hash_class dark in
+  let h2 = Ax_style.hash_class (Ax_style.theme Ax_style.Dark) in
+  Printf.printf "hash-stable=%b composed=%s\n" (h1 = h2) (Ax_style.value card_on_dark);
+  [%expect
+    {|
+    hash-stable=true composed=background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; --ax-bg: #0f141b; --ax-surface: #171e28; --ax-surface-2: #1f2937; --ax-border: #2c3747; --ax-border-strong: #3d4c61; --ax-text: #e6ebf2; --ax-text-muted: #93a1b5; --ax-accent: #818cf8; --ax-accent-contrast: #0f141b; --ax-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%); --ax-code-bg: #10161f; color-scheme: dark
+    |}]
+;;
