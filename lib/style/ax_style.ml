@@ -163,6 +163,26 @@ type tone =
   | Success
   | Warning
 
+type radius =
+  | Sharp
+  | Rounded
+  | Pill
+
+type font =
+  | Sans
+  | Serif
+  | Mono
+
+type scale =
+  | Small
+  | Medium
+  | Large
+
+type line_height =
+  | Tight
+  | Normal
+  | Relaxed
+
 let space_px n = string_of_int (4 * n) ^ "px"
 
 let gap n =
@@ -203,6 +223,32 @@ let tone = function
   | Danger -> style [ "color", "#dc2626" ]
   | Success -> style [ "color", "#16a34a" ]
   | Warning -> style [ "color", "#d97706" ]
+;;
+
+let radius = function
+  | Sharp -> style [ "border-radius", "0" ]
+  | Rounded -> style [ "border-radius", "8px" ]
+  | Pill -> style [ "border-radius", "999px" ]
+;;
+
+let font = function
+  | Sans ->
+    style [ "font-family", "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif" ]
+  | Serif -> style [ "font-family", "Georgia, \"Times New Roman\", serif" ]
+  | Mono ->
+    style [ "font-family", "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" ]
+;;
+
+let scale = function
+  | Small -> style [ "font-size", "13px" ]
+  | Medium -> style [ "font-size", "15px" ]
+  | Large -> style [ "font-size", "18px" ]
+;;
+
+let line_height = function
+  | Tight -> style [ "line-height", "1.25" ]
+  | Normal -> style [ "line-height", "1.5" ]
+  | Relaxed -> style [ "line-height", "1.75" ]
 ;;
 
 (* Component recipes compose the token helpers above. The preset

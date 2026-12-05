@@ -176,6 +176,51 @@ type tone =
   | Success (** [#16a34a] confirmation. *)
   | Warning (** [#d97706] caution. *)
 
+(** A corner-radius preset mapping to a [border-radius] declaration.
+
+    - [Sharp] — square corners ([0]).
+    - [Rounded] — standard 8px radius (matches [surface]'s [Card] and
+      [Raised] presets and the [button] recipe).
+    - [Pill] — fully rounded ends ([999px], matches [badge]). *)
+type radius =
+  | Sharp (** [border-radius: 0]. *)
+  | Rounded (** [border-radius: 8px]. *)
+  | Pill (** [border-radius: 999px]. *)
+
+(** A font-family preset mapping to a [font-family] declaration.
+
+    - [Sans] — system-ui stack (platform-native sans).
+    - [Serif] — Georgia/Times stack.
+    - [Mono] — ui-monospace/Menlo stack. *)
+type font =
+  | Sans (** [system-ui, -apple-system, "Segoe UI", Roboto,
+               sans-serif]. *)
+  | Serif (** [Georgia, "Times New Roman", serif]. *)
+  | Mono (** [ui-monospace, SFMono-Regular, Menlo, Consolas,
+              monospace]. *)
+
+(** A type-scale step mapping to a [font-size] declaration on a px
+    scale independent of [density]'s row metrics.
+
+    - [Small] — 13px (dense captions/metadata).
+    - [Medium] — 15px (default prose).
+    - [Large] — 18px (emphasized prose). *)
+type scale =
+  | Small (** [font-size: 13px]. *)
+  | Medium (** [font-size: 15px]. *)
+  | Large (** [font-size: 18px]. *)
+
+(** A line-height preset mapping to a unitless [line-height]
+    declaration; compose with [scale] for full text styling.
+
+    - [Tight] — 1.25 (headings/dense rows).
+    - [Normal] — 1.5 (body text).
+    - [Relaxed] — 1.75 (loose/long-form). *)
+type line_height =
+  | Tight (** [line-height: 1.25]. *)
+  | Normal (** [line-height: 1.5]. *)
+  | Relaxed (** [line-height: 1.75]. *)
+
 (** [gap n] builds a spacing token on the 4px scale: a [Style] payload
     [gap: 4n px]. [n] is the number of scale steps, so [gap 2] yields
     [gap: 8px] and [gap 0] yields [gap: 0px] (explicit reset).
@@ -217,6 +262,39 @@ val surface : surface -> t
     Postcondition: [value (tone c)] is the hex color documented for
     the constructor. *)
 val tone : tone -> t
+
+(** [radius r] builds the corner-radius preset as a single-declaration
+    [Style] payload setting [border-radius]. Compose with [combine]
+    to override a recipe's hardcoded radius (last declaration wins).
+
+    Postcondition: [value (radius r)] is the [border-radius] value
+    documented for the constructor ([0], [8px], or [999px]). *)
+val radius : radius -> t
+
+(** [font f] builds the font-family preset as a single-declaration
+    [Style] payload setting [font-family]. The stacks are
+    system-native and deterministic literals.
+
+    Postcondition: [value (font f)] is the [font-family] stack
+    documented for the constructor. *)
+val font : font -> t
+
+(** [scale s] builds the type-scale preset as a single-declaration
+    [Style] payload setting [font-size] (13/15/18px). Unlike
+    [density], it emits no padding or line-height, so it composes
+    cleanly with [line_height] and [density].
+
+    Postcondition: [value (scale s)] is the [font-size] value
+    documented for the constructor. *)
+val scale : scale -> t
+
+(** [line_height lh] builds the leading preset as a single-declaration
+    [Style] payload setting a unitless [line-height]. Compose with
+    [scale] and [font] via [combine] for full typography control.
+
+    Postcondition: [value (line_height lh)] is the [line-height]
+    value documented for the constructor. *)
+val line_height : line_height -> t
 
 (** [button ?density ?tone ()] builds a button recipe as a [Style]
     payload: inline-flex centering with an 8px gap, 1px solid border,

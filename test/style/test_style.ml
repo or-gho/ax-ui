@@ -316,3 +316,77 @@ let%expect_test "ax_style card and alert emit stylesheet rules" =
     .ax-c0150c64 { display: flex; align-items: flex-start; gap: 8px; border: 1px solid #bbf7d0; border-radius: 6px; color: #15803d; background: #f0fdf4; padding: 8px 12px; font-size: 14px; line-height: 1.5; }
     |}]
 ;;
+
+let%expect_test "ax_style radius presets" =
+  List.iter
+    (fun (name, r) -> Printf.printf "%s=%s\n" name (Ax_style.value r))
+    [ "sharp", Ax_style.radius Ax_style.Sharp
+    ; "rounded", Ax_style.radius Ax_style.Rounded
+    ; "pill", Ax_style.radius Ax_style.Pill
+    ];
+  [%expect
+    {|
+    sharp=border-radius: 0
+    rounded=border-radius: 8px
+    pill=border-radius: 999px
+    |}]
+;;
+
+let%expect_test "ax_style font presets" =
+  List.iter
+    (fun (name, f) -> Printf.printf "%s=%s\n" name (Ax_style.value f))
+    [ "sans", Ax_style.font Ax_style.Sans
+    ; "serif", Ax_style.font Ax_style.Serif
+    ; "mono", Ax_style.font Ax_style.Mono
+    ];
+  [%expect
+    {|
+    sans=font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif
+    serif=font-family: Georgia, "Times New Roman", serif
+    mono=font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
+    |}]
+;;
+
+let%expect_test "ax_style scale and line_height presets" =
+  List.iter
+    (fun (name, s) -> Printf.printf "%s=%s\n" name (Ax_style.value s))
+    [ "small", Ax_style.scale Ax_style.Small
+    ; "medium", Ax_style.scale Ax_style.Medium
+    ; "large", Ax_style.scale Ax_style.Large
+    ; "tight", Ax_style.line_height Ax_style.Tight
+    ; "normal", Ax_style.line_height Ax_style.Normal
+    ; "relaxed", Ax_style.line_height Ax_style.Relaxed
+    ];
+  [%expect
+    {|
+    small=font-size: 13px
+    medium=font-size: 15px
+    large=font-size: 18px
+    tight=line-height: 1.25
+    normal=line-height: 1.5
+    relaxed=line-height: 1.75
+    |}]
+;;
+
+let%expect_test "ax_style typography tokens compose with recipes" =
+  let prose =
+    Ax_style.combine
+      (Ax_style.combine (Ax_style.font Ax_style.Sans) (Ax_style.scale Ax_style.Medium))
+      (Ax_style.line_height Ax_style.Normal)
+  in
+  let pill_button =
+    Ax_style.combine
+      (Ax_style.button ~tone:Ax_style.Info ())
+      (Ax_style.radius Ax_style.Pill)
+  in
+  Printf.printf "prose=%s\n" (Ax_style.value prose);
+  Printf.printf "pill=%s\n" (Ax_style.value pill_button);
+  print_endline (Ax_style.stylesheet [ prose; pill_button ]);
+  [%expect
+    {|
+    prose=font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.5
+    pill=display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #0284c7; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #0284c7; padding: 8px 12px; font-size: 14px; line-height: 1.5; border-radius: 999px
+    .ax-4cf26e80 { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.5; }
+    .ax-b57a02ee { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #0284c7; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #0284c7; padding: 8px 12px; font-size: 14px; line-height: 1.5; border-radius: 999px; }
+    |}]
+;;
