@@ -46,6 +46,19 @@ val on_dispose : (unit -> unit) -> t -> unit
     [dispose t]. *)
 val mount_signal : target:string -> ('a -> Ax_ui.node) -> 'a Signal.t -> t -> unit
 
+(** [mount_node ~target s t] is [mount_signal ~target Fun.id s t]: it
+    mounts the [Ax_ui.node] produced by each change of [s] directly,
+    for callers whose signal already carries a rendered node and who
+    would otherwise have to pass [Fun.id] explicitly. Shares every
+    contract and tracking guarantee of [mount_signal].
+
+    Precondition: the scope has not been disposed,
+    [String.trim target <> ""], and [target] resolves via
+    [Document.querySelector].
+    Postcondition: the binding is recorded and will be unbound by
+    [dispose t]. *)
+val mount_node : target:string -> Ax_ui.node Signal.t -> t -> unit
+
 (** [dispose t] tears down the scope: marks it disposed (blocking any
     further [on_dispose]/[mount_signal] calls), unbinds every binding
     created by [mount_signal] (most-recently-created first), runs the

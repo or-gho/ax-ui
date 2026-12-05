@@ -28,6 +28,8 @@ let mount_signal ~target view s t =
   assert (List.length t.bindings = before + 1)
 ;;
 
+let mount_node ~target s t = mount_signal ~target Fun.id s t
+
 let dispose t =
   assert (not t.disposed);
   t.disposed <- true;
