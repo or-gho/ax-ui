@@ -267,3 +267,31 @@ let badge ?(density = Compact) ?(tone = Neutral) () =
        ])
     (density_p density)
 ;;
+
+(* tone -> (text, tinted background, border) for alert/banner surfaces;
+   softer counterpart to [tone_scheme]'s filled-control colors. *)
+let tone_soft = function
+  | Neutral -> "#374151", "#f9fafb", "#e5e7eb"
+  | Accent -> "#1d4ed8", "#eff6ff", "#bfdbfe"
+  | Danger -> "#b91c1c", "#fef2f2", "#fecaca"
+  | Success -> "#15803d", "#f0fdf4", "#bbf7d0"
+  | Warning -> "#b45309", "#fffbeb", "#fde68a"
+;;
+
+let pad_p = pad
+let card ?(surface = Card) ?(pad = 4) () = combine (surface_p surface) (pad_p pad)
+
+let alert ?(tone = Neutral) ?(density = Comfortable) () =
+  let fg, bg, bd = tone_soft tone in
+  combine
+    (style
+       [ "display", "flex"
+       ; "align-items", "flex-start"
+       ; "gap", "8px"
+       ; "border", "1px solid " ^ bd
+       ; "border-radius", "6px"
+       ; "color", fg
+       ; "background", bg
+       ])
+    (density_p density)
+;;

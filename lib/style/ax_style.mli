@@ -271,3 +271,45 @@ val input : ?density:density -> ?surface:surface -> unit -> t
     order listed above, then the density preset's three declarations,
     in that order. *)
 val badge : ?density:density -> ?tone:tone -> unit -> t
+
+(** [card ?surface ?pad ()] builds a content-container recipe as a
+    [Style] payload: the [surface] preset's chrome declarations
+    ([background], [border], and where applicable [box-shadow]/[
+    border-radius]) followed by [pad]'s single [padding: 4n px]
+    declaration on the 4px spacing scale. Unlike the control recipes
+    it takes no [density] argument — a card should inherit the page's
+    typography rather than impose a row font-size.
+
+    Defaults: [surface = Card] (white, hairline border, 8px radius),
+    [pad = 4] (16px padding on all sides).
+
+    Precondition: [pad] satisfies the [pad] function's precondition
+    ([0 <= pad <= 64]).
+    Postcondition: [attrs (card ...)] is a single [style] attribute
+    whose declaration list is the surface preset's declarations in
+    preset order, then [padding: 4*pad px] last. *)
+val card : ?surface:surface -> ?pad:int -> unit -> t
+
+(** [alert ?tone ?density ()] builds an alert/banner recipe as a
+    [Style] payload: [display: flex] with [align-items: flex-start]
+    and an 8px gap (icon + text layouts), a 1px solid border and 6px
+    radius in the tone's soft scheme, tone-colored text on a tinted
+    background, then the [density] preset's [padding]/[font-size]/[
+    line-height] declarations.
+
+    The soft tone scheme maps each [tone] to a (text, background,
+    border) triple distinct from [tone]'s filled-control colors:
+    [Neutral] = (#374151, #f9fafb, #e5e7eb); [Accent] = (#1d4ed8,
+    #eff6ff, #bfdbfe); [Danger] = (#b91c1c, #fef2f2, #fecaca);
+    [Success] = (#15803d, #f0fdf4, #bbf7d0); [Warning] = (#b45309,
+    #fffbeb, #fde68a).
+
+    Defaults: [tone = Neutral] (subtle gray banner), [density =
+    Comfortable].
+
+    Precondition: none beyond the preset constructors' own.
+    Postcondition: [attrs (alert ...)] is a single [style] attribute
+    whose declaration list is the seven base declarations in the order
+    listed above, then the density preset's three declarations, in
+    that order. *)
+val alert : ?tone:tone -> ?density:density -> unit -> t

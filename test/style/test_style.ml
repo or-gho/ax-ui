@@ -269,3 +269,42 @@ let%expect_test "ax_style recipes emit stylesheet rules" =
     .ax-c0813dbc { background: #f9fafb; border: 1px solid #e5e7eb; padding: 8px 12px; font-size: 14px; line-height: 1.5; display: block; width: 100%; box-sizing: border-box; color: #1f2937; border-radius: 6px; }
     |}]
 ;;
+
+let%expect_test "ax_style card default and variants" =
+  let c = Ax_style.card () in
+  let raised = Ax_style.card ~surface:Ax_style.Raised ~pad:2 () in
+  Printf.printf "default=%s\n" (Ax_style.value c);
+  Printf.printf "raised=%s\n" (Ax_style.value raised);
+  [%expect
+    {|
+    default=background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px
+    raised=background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); border-radius: 8px; padding: 8px
+    |}]
+;;
+
+let%expect_test "ax_style alert tones and density" =
+  let n = Ax_style.alert () in
+  let d = Ax_style.alert ~tone:Ax_style.Danger ~density:Ax_style.Compact () in
+  Printf.printf "neutral=%s\n" (Ax_style.value n);
+  Printf.printf "danger=%s\n" (Ax_style.value d);
+  [%expect
+    {|
+    neutral=display: flex; align-items: flex-start; gap: 8px; border: 1px solid #e5e7eb; border-radius: 6px; color: #374151; background: #f9fafb; padding: 8px 12px; font-size: 14px; line-height: 1.5
+    danger=display: flex; align-items: flex-start; gap: 8px; border: 1px solid #fecaca; border-radius: 6px; color: #b91c1c; background: #fef2f2; padding: 4px 8px; font-size: 12px; line-height: 1.25
+    |}]
+;;
+
+let%expect_test "ax_style card and alert emit stylesheet rules" =
+  let css =
+    Ax_style.stylesheet
+      [ Ax_style.card ~surface:Ax_style.Muted ~pad:3 ()
+      ; Ax_style.alert ~tone:Ax_style.Success ()
+      ]
+  in
+  print_endline css;
+  [%expect
+    {|
+    .ax-0fdec946 { background: #f9fafb; border: 1px solid #e5e7eb; padding: 12px; }
+    .ax-c0150c64 { display: flex; align-items: flex-start; gap: 8px; border: 1px solid #bbf7d0; border-radius: 6px; color: #15803d; background: #f0fdf4; padding: 8px 12px; font-size: 14px; line-height: 1.5; }
+    |}]
+;;
