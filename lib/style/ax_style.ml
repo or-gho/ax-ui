@@ -158,6 +158,7 @@ type surface =
 type tone =
   | Neutral
   | Accent
+  | Info
   | Danger
   | Success
   | Warning
@@ -198,6 +199,7 @@ let surface = function
 let tone = function
   | Neutral -> style [ "color", "#1f2937" ]
   | Accent -> style [ "color", "#2563eb" ]
+  | Info -> style [ "color", "#0284c7" ]
   | Danger -> style [ "color", "#dc2626" ]
   | Success -> style [ "color", "#16a34a" ]
   | Warning -> style [ "color", "#d97706" ]
@@ -214,6 +216,7 @@ let surface_p = surface
 let tone_scheme = function
   | Neutral -> "#1f2937", "transparent", "#d1d5db"
   | Accent -> "#ffffff", "#2563eb", "#2563eb"
+  | Info -> "#ffffff", "#0284c7", "#0284c7"
   | Danger -> "#ffffff", "#dc2626", "#dc2626"
   | Success -> "#ffffff", "#16a34a", "#16a34a"
   | Warning -> "#ffffff", "#d97706", "#d97706"
@@ -273,6 +276,7 @@ let badge ?(density = Compact) ?(tone = Neutral) () =
 let tone_soft = function
   | Neutral -> "#374151", "#f9fafb", "#e5e7eb"
   | Accent -> "#1d4ed8", "#eff6ff", "#bfdbfe"
+  | Info -> "#0369a1", "#f0f9ff", "#bae6fd"
   | Danger -> "#b91c1c", "#fef2f2", "#fecaca"
   | Success -> "#15803d", "#f0fdf4", "#bbf7d0"
   | Warning -> "#b45309", "#fffbeb", "#fde68a"

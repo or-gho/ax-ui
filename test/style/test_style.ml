@@ -163,6 +163,7 @@ let%expect_test "ax_style tone presets" =
     (fun (name, t) -> Printf.printf "%s=%s\n" name (Ax_style.value t))
     [ "neutral", Ax_style.tone Ax_style.Neutral
     ; "accent", Ax_style.tone Ax_style.Accent
+    ; "info", Ax_style.tone Ax_style.Info
     ; "danger", Ax_style.tone Ax_style.Danger
     ; "success", Ax_style.tone Ax_style.Success
     ; "warning", Ax_style.tone Ax_style.Warning
@@ -171,6 +172,7 @@ let%expect_test "ax_style tone presets" =
     {|
     neutral=color: #1f2937
     accent=color: #2563eb
+    info=color: #0284c7
     danger=color: #dc2626
     success=color: #16a34a
     warning=color: #d97706
@@ -219,12 +221,15 @@ let%expect_test "ax_style button default recipe" =
 
 let%expect_test "ax_style button tone and density variants" =
   let ghost = Ax_style.button ~density:Ax_style.Compact ~tone:Ax_style.Neutral () in
+  let info = Ax_style.button ~tone:Ax_style.Info () in
   let danger = Ax_style.button ~tone:Ax_style.Danger () in
   Printf.printf "ghost=%s\n" (Ax_style.value ghost);
+  Printf.printf "info=%s\n" (Ax_style.value info);
   Printf.printf "danger=%s\n" (Ax_style.value danger);
   [%expect
     {|
     ghost=display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #d1d5db; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #1f2937; background: transparent; padding: 4px 8px; font-size: 12px; line-height: 1.25
+    info=display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #0284c7; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #0284c7; padding: 8px 12px; font-size: 14px; line-height: 1.5
     danger=display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #dc2626; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #dc2626; padding: 8px 12px; font-size: 14px; line-height: 1.5
     |}]
 ;;
@@ -284,12 +289,15 @@ let%expect_test "ax_style card default and variants" =
 
 let%expect_test "ax_style alert tones and density" =
   let n = Ax_style.alert () in
+  let i = Ax_style.alert ~tone:Ax_style.Info ~density:Ax_style.Comfortable () in
   let d = Ax_style.alert ~tone:Ax_style.Danger ~density:Ax_style.Compact () in
   Printf.printf "neutral=%s\n" (Ax_style.value n);
+  Printf.printf "info=%s\n" (Ax_style.value i);
   Printf.printf "danger=%s\n" (Ax_style.value d);
   [%expect
     {|
     neutral=display: flex; align-items: flex-start; gap: 8px; border: 1px solid #e5e7eb; border-radius: 6px; color: #374151; background: #f9fafb; padding: 8px 12px; font-size: 14px; line-height: 1.5
+    info=display: flex; align-items: flex-start; gap: 8px; border: 1px solid #bae6fd; border-radius: 6px; color: #0369a1; background: #f0f9ff; padding: 8px 12px; font-size: 14px; line-height: 1.5
     danger=display: flex; align-items: flex-start; gap: 8px; border: 1px solid #fecaca; border-radius: 6px; color: #b91c1c; background: #fef2f2; padding: 4px 8px; font-size: 12px; line-height: 1.25
     |}]
 ;;

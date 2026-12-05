@@ -164,12 +164,14 @@ type surface =
 
     - [Neutral] — near-black body text.
     - [Accent] — primary interactive blue.
+    - [Info] — informational sky blue.
     - [Danger] — destructive/error red.
     - [Success] — confirmation green.
     - [Warning] — caution amber. *)
 type tone =
   | Neutral (** [#1f2937] body text. *)
   | Accent (** [#2563eb] primary accent. *)
+  | Info (** [#0284c7] informational. *)
   | Danger (** [#dc2626] destructive/error. *)
   | Success (** [#16a34a] confirmation. *)
   | Warning (** [#d97706] caution. *)
@@ -300,9 +302,9 @@ val card : ?surface:surface -> ?pad:int -> unit -> t
     The soft tone scheme maps each [tone] to a (text, background,
     border) triple distinct from [tone]'s filled-control colors:
     [Neutral] = (#374151, #f9fafb, #e5e7eb); [Accent] = (#1d4ed8,
-    #eff6ff, #bfdbfe); [Danger] = (#b91c1c, #fef2f2, #fecaca);
-    [Success] = (#15803d, #f0fdf4, #bbf7d0); [Warning] = (#b45309,
-    #fffbeb, #fde68a).
+    #eff6ff, #bfdbfe); [Info] = (#0369a1, #f0f9ff, #bae6fd);
+    [Danger] = (#b91c1c, #fef2f2, #fecaca); [Success] = (#15803d,
+    #f0fdf4, #bbf7d0); [Warning] = (#b45309, #fffbeb, #fde68a).
 
     Defaults: [tone = Neutral] (subtle gray banner), [density =
     Comfortable].
