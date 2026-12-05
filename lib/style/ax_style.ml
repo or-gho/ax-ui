@@ -144,3 +144,61 @@ let stylesheet styles =
     styles;
   String.concat "\n" (List.rev_map rule !rules)
 ;;
+
+type density =
+  | Compact
+  | Comfortable
+  | Spacious
+
+type surface =
+  | Card
+  | Muted
+  | Raised
+
+type tone =
+  | Neutral
+  | Accent
+  | Danger
+  | Success
+  | Warning
+
+let space_px n = string_of_int (4 * n) ^ "px"
+
+let gap n =
+  assert (n >= 0 && n <= 64);
+  style [ "gap", space_px n ]
+;;
+
+let pad n =
+  assert (n >= 0 && n <= 64);
+  style [ "padding", space_px n ]
+;;
+
+let density = function
+  | Compact -> style [ "padding", "4px 8px"; "font-size", "12px"; "line-height", "1.25" ]
+  | Comfortable ->
+    style [ "padding", "8px 12px"; "font-size", "14px"; "line-height", "1.5" ]
+  | Spacious ->
+    style [ "padding", "16px 24px"; "font-size", "16px"; "line-height", "1.6" ]
+;;
+
+let surface = function
+  | Card ->
+    style
+      [ "background", "#ffffff"; "border", "1px solid #e5e7eb"; "border-radius", "8px" ]
+  | Muted -> style [ "background", "#f9fafb"; "border", "1px solid #e5e7eb" ]
+  | Raised ->
+    style
+      [ "background", "#ffffff"
+      ; "box-shadow", "0 1px 3px rgba(0, 0, 0, 0.12)"
+      ; "border-radius", "8px"
+      ]
+;;
+
+let tone = function
+  | Neutral -> style [ "color", "#1f2937" ]
+  | Accent -> style [ "color", "#2563eb" ]
+  | Danger -> style [ "color", "#dc2626" ]
+  | Success -> style [ "color", "#16a34a" ]
+  | Warning -> style [ "color", "#d97706" ]
+;;

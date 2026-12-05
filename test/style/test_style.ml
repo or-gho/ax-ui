@@ -115,3 +115,95 @@ let%expect_test "ax_style stylesheet emits rules for Both decls" =
   print_endline css;
   [%expect {| .ax-04d63ae5 { color: red; } |}]
 ;;
+
+let%expect_test "ax_style gap and pad spacing tokens" =
+  List.iter
+    (fun (name, t) -> Printf.printf "%s=%s\n" name (Ax_style.value t))
+    [ "gap0", Ax_style.gap 0; "gap2", Ax_style.gap 2; "pad4", Ax_style.pad 4 ];
+  [%expect
+    {|
+    gap0=gap: 0px
+    gap2=gap: 8px
+    pad4=padding: 16px
+    |}]
+;;
+
+let%expect_test "ax_style density presets" =
+  List.iter
+    (fun (name, t) -> Printf.printf "%s=%s\n" name (Ax_style.value t))
+    [ "compact", Ax_style.density Ax_style.Compact
+    ; "comfortable", Ax_style.density Ax_style.Comfortable
+    ; "spacious", Ax_style.density Ax_style.Spacious
+    ];
+  [%expect
+    {|
+    compact=padding: 4px 8px; font-size: 12px; line-height: 1.25
+    comfortable=padding: 8px 12px; font-size: 14px; line-height: 1.5
+    spacious=padding: 16px 24px; font-size: 16px; line-height: 1.6
+    |}]
+;;
+
+let%expect_test "ax_style surface presets" =
+  List.iter
+    (fun (name, t) -> Printf.printf "%s=%s\n" name (Ax_style.value t))
+    [ "card", Ax_style.surface Ax_style.Card
+    ; "muted", Ax_style.surface Ax_style.Muted
+    ; "raised", Ax_style.surface Ax_style.Raised
+    ];
+  [%expect
+    {|
+    card=background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px
+    muted=background: #f9fafb; border: 1px solid #e5e7eb
+    raised=background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); border-radius: 8px
+    |}]
+;;
+
+let%expect_test "ax_style tone presets" =
+  List.iter
+    (fun (name, t) -> Printf.printf "%s=%s\n" name (Ax_style.value t))
+    [ "neutral", Ax_style.tone Ax_style.Neutral
+    ; "accent", Ax_style.tone Ax_style.Accent
+    ; "danger", Ax_style.tone Ax_style.Danger
+    ; "success", Ax_style.tone Ax_style.Success
+    ; "warning", Ax_style.tone Ax_style.Warning
+    ];
+  [%expect
+    {|
+    neutral=color: #1f2937
+    accent=color: #2563eb
+    danger=color: #dc2626
+    success=color: #16a34a
+    warning=color: #d97706
+    |}]
+;;
+
+let%expect_test "ax_style presets compose via combine into stylesheet" =
+  let card =
+    Ax_style.combine
+      (Ax_style.surface Ax_style.Card)
+      (Ax_style.combine
+         (Ax_style.density Ax_style.Comfortable)
+         (Ax_style.tone Ax_style.Accent))
+  in
+  let gap_row = Ax_style.combine (Ax_style.gap 2) (Ax_style.pad 1) in
+  List.iter (fun (k, v) -> Printf.printf "%s=%s\n" k v) (Ax_style.attrs card);
+  print_endline (Ax_style.stylesheet [ card; gap_row ]);
+  [%expect
+    {|
+    style=background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 12px; font-size: 14px; line-height: 1.5; color: #2563eb
+    .ax-026a10cf { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 12px; font-size: 14px; line-height: 1.5; color: #2563eb; }
+    .ax-5ffc7859 { gap: 8px; padding: 4px; }
+    |}]
+;;
+
+let%expect_test "ax_style spacing precondition asserts" =
+  let check n =
+    try
+      ignore (Ax_style.gap n);
+      "no-assert"
+    with
+    | Assert_failure _ -> "assert"
+  in
+  Printf.printf "neg=%s big=%s ok=%s\n" (check (-1)) (check 65) (check 4);
+  [%expect {| neg=assert big=assert ok=no-assert |}]
+;;

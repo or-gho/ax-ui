@@ -136,3 +136,82 @@ val hash_class : t -> string
     Postcondition: the output is deterministic — the same input list
     always produces the same string. *)
 val stylesheet : t list -> string
+
+(** A row-density preset for interactive lists and controls.
+
+    - [Compact] — tight padding, small text: dense data views.
+    - [Comfortable] — default padding and text size.
+    - [Spacious] — generous padding and larger text: touch targets. *)
+type density =
+  | Compact (** Tight rows: ["4px 8px" padding, 12px font]. *)
+  | Comfortable (** Default rows: ["8px 12px" padding, 14px font]. *)
+  | Spacious (** Airy rows: ["16px 24px" padding, 16px font]. *)
+
+(** A surface preset: background, border, and elevation treatment.
+
+    - [Card] — white surface with a hairline border and rounded
+      corners: the default content container.
+    - [Muted] — subdued background with a hairline border: secondary
+      or inset regions.
+    - [Raised] — white surface with a soft drop shadow: overlays,
+      popovers, and emphasized cards. *)
+type surface =
+  | Card (** Bordered white card with 8px radius. *)
+  | Muted (** Muted-gray fill with hairline border. *)
+  | Raised (** White surface with soft shadow and 8px radius. *)
+
+(** A semantic tone preset mapping to a text [color] declaration.
+
+    - [Neutral] — near-black body text.
+    - [Accent] — primary interactive blue.
+    - [Danger] — destructive/error red.
+    - [Success] — confirmation green.
+    - [Warning] — caution amber. *)
+type tone =
+  | Neutral (** [#1f2937] body text. *)
+  | Accent (** [#2563eb] primary accent. *)
+  | Danger (** [#dc2626] destructive/error. *)
+  | Success (** [#16a34a] confirmation. *)
+  | Warning (** [#d97706] caution. *)
+
+(** [gap n] builds a spacing token on the 4px scale: a [Style] payload
+    [gap: 4n px]. [n] is the number of scale steps, so [gap 2] yields
+    [gap: 8px] and [gap 0] yields [gap: 0px] (explicit reset).
+
+    Precondition: [0 <= n <= 64] (0–256px).
+    Postcondition: [value (gap n) = "gap: " ^ string_of_int (4 * n)
+    ^ "px"]. *)
+val gap : int -> t
+
+(** [pad n] builds a padding token on the same 4px scale as [gap]: a
+    [Style] payload [padding: 4n px].
+
+    Precondition: [0 <= n <= 64] (0–256px).
+    Postcondition: [value (pad n) = "padding: " ^ string_of_int (4 * n)
+    ^ "px"]. *)
+val pad : int -> t
+
+(** [density d] builds the row-density preset as a [Style] payload of
+    [padding], [font-size], and [line-height] declarations. Compose
+    with [combine] to layer density under a surface or tone.
+
+    Postcondition: the payload's declaration list matches the preset
+    table in the [density] type documentation. *)
+val density : density -> t
+
+(** [surface s] builds the surface preset as a [Style] payload of
+    [background] (and [border]/[box-shadow]/[border-radius] where the
+    preset calls for them). Compose with [combine]; later declarations
+    win under CSS last-wins rules.
+
+    Postcondition: the payload's declaration list matches the preset
+    table in the [surface] type documentation. *)
+val surface : surface -> t
+
+(** [tone c] builds the semantic tone preset as a single-declaration
+    [Style] payload setting [color]. Compose with [combine] to tint
+    text inside a surface or density preset.
+
+    Postcondition: [value (tone c)] is the hex color documented for
+    the constructor. *)
+val tone : tone -> t
