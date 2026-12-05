@@ -202,3 +202,68 @@ let tone = function
   | Success -> style [ "color", "#16a34a" ]
   | Warning -> style [ "color", "#d97706" ]
 ;;
+
+(* Component recipes compose the token helpers above. The preset
+   functions share names with the recipe labels, so private aliases
+   keep the lookups reachable inside the optional-argument bodies. *)
+
+let density_p = density
+let surface_p = surface
+
+(* tone -> (foreground, background, border-color) for filled controls *)
+let tone_scheme = function
+  | Neutral -> "#1f2937", "transparent", "#d1d5db"
+  | Accent -> "#ffffff", "#2563eb", "#2563eb"
+  | Danger -> "#ffffff", "#dc2626", "#dc2626"
+  | Success -> "#ffffff", "#16a34a", "#16a34a"
+  | Warning -> "#ffffff", "#d97706", "#d97706"
+;;
+
+let button ?(density = Comfortable) ?(tone = Accent) () =
+  let fg, bg, bd = tone_scheme tone in
+  combine
+    (style
+       [ "display", "inline-flex"
+       ; "align-items", "center"
+       ; "justify-content", "center"
+       ; "gap", "8px"
+       ; "border", "1px solid " ^ bd
+       ; "border-radius", "8px"
+       ; "font-weight", "500"
+       ; "cursor", "pointer"
+       ; "user-select", "none"
+       ; "color", fg
+       ; "background", bg
+       ])
+    (density_p density)
+;;
+
+let input ?(density = Comfortable) ?(surface = Muted) () =
+  combine
+    (surface_p surface)
+    (combine
+       (density_p density)
+       (style
+          [ "display", "block"
+          ; "width", "100%"
+          ; "box-sizing", "border-box"
+          ; "color", "#1f2937"
+          ; "border-radius", "6px"
+          ]))
+;;
+
+let badge ?(density = Compact) ?(tone = Neutral) () =
+  let fg, bg, bd = tone_scheme tone in
+  combine
+    (style
+       [ "display", "inline-flex"
+       ; "align-items", "center"
+       ; "border", "1px solid " ^ bd
+       ; "border-radius", "999px"
+       ; "font-weight", "600"
+       ; "letter-spacing", "0.02em"
+       ; "color", fg
+       ; "background", bg
+       ])
+    (density_p density)
+;;

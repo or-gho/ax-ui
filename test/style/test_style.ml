@@ -207,3 +207,65 @@ let%expect_test "ax_style spacing precondition asserts" =
   Printf.printf "neg=%s big=%s ok=%s\n" (check (-1)) (check 65) (check 4);
   [%expect {| neg=assert big=assert ok=no-assert |}]
 ;;
+
+let%expect_test "ax_style button default recipe" =
+  let b = Ax_style.button () in
+  List.iter (fun (k, v) -> Printf.printf "%s=%s\n" k v) (Ax_style.attrs b);
+  [%expect
+    {|
+    style=display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #2563eb; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #2563eb; padding: 8px 12px; font-size: 14px; line-height: 1.5
+    |}]
+;;
+
+let%expect_test "ax_style button tone and density variants" =
+  let ghost = Ax_style.button ~density:Ax_style.Compact ~tone:Ax_style.Neutral () in
+  let danger = Ax_style.button ~tone:Ax_style.Danger () in
+  Printf.printf "ghost=%s\n" (Ax_style.value ghost);
+  Printf.printf "danger=%s\n" (Ax_style.value danger);
+  [%expect
+    {|
+    ghost=display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #d1d5db; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #1f2937; background: transparent; padding: 4px 8px; font-size: 12px; line-height: 1.25
+    danger=display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #dc2626; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #dc2626; padding: 8px 12px; font-size: 14px; line-height: 1.5
+    |}]
+;;
+
+let%expect_test "ax_style input default and card surface" =
+  let i = Ax_style.input () in
+  let card = Ax_style.input ~surface:Ax_style.Card ~density:Ax_style.Spacious () in
+  Printf.printf "default=%s\n" (Ax_style.value i);
+  Printf.printf "card=%s\n" (Ax_style.value card);
+  [%expect
+    {|
+    default=background: #f9fafb; border: 1px solid #e5e7eb; padding: 8px 12px; font-size: 14px; line-height: 1.5; display: block; width: 100%; box-sizing: border-box; color: #1f2937; border-radius: 6px
+    card=background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px 24px; font-size: 16px; line-height: 1.6; display: block; width: 100%; box-sizing: border-box; color: #1f2937; border-radius: 6px
+    |}]
+;;
+
+let%expect_test "ax_style badge default and accent tone" =
+  let b = Ax_style.badge () in
+  let a = Ax_style.badge ~tone:Ax_style.Accent () in
+  Printf.printf "default=%s\n" (Ax_style.value b);
+  Printf.printf "accent=%s\n" (Ax_style.value a);
+  [%expect
+    {|
+    default=display: inline-flex; align-items: center; border: 1px solid #d1d5db; border-radius: 999px; font-weight: 600; letter-spacing: 0.02em; color: #1f2937; background: transparent; padding: 4px 8px; font-size: 12px; line-height: 1.25
+    accent=display: inline-flex; align-items: center; border: 1px solid #2563eb; border-radius: 999px; font-weight: 600; letter-spacing: 0.02em; color: #ffffff; background: #2563eb; padding: 4px 8px; font-size: 12px; line-height: 1.25
+    |}]
+;;
+
+let%expect_test "ax_style recipes emit stylesheet rules" =
+  let css =
+    Ax_style.stylesheet
+      [ Ax_style.button ~tone:Ax_style.Success ()
+      ; Ax_style.badge ~tone:Ax_style.Warning ()
+      ; Ax_style.input ()
+      ]
+  in
+  print_endline css;
+  [%expect
+    {|
+    .ax-93bdf613 { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #16a34a; border-radius: 8px; font-weight: 500; cursor: pointer; user-select: none; color: #ffffff; background: #16a34a; padding: 8px 12px; font-size: 14px; line-height: 1.5; }
+    .ax-4f1dbdb4 { display: inline-flex; align-items: center; border: 1px solid #d97706; border-radius: 999px; font-weight: 600; letter-spacing: 0.02em; color: #ffffff; background: #d97706; padding: 4px 8px; font-size: 12px; line-height: 1.25; }
+    .ax-c0813dbc { background: #f9fafb; border: 1px solid #e5e7eb; padding: 8px 12px; font-size: 14px; line-height: 1.5; display: block; width: 100%; box-sizing: border-box; color: #1f2937; border-radius: 6px; }
+    |}]
+;;

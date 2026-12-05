@@ -215,3 +215,59 @@ val surface : surface -> t
     Postcondition: [value (tone c)] is the hex color documented for
     the constructor. *)
 val tone : tone -> t
+
+(** [button ?density ?tone ()] builds a button recipe as a [Style]
+    payload: inline-flex centering with an 8px gap, 1px solid border,
+    8px radius, medium weight, pointer cursor, and no text selection,
+    followed by the [density] preset's [padding], [font-size], and
+    [line-height] declarations and the [tone] preset's
+    foreground/background/border-color scheme.
+
+    Defaults: [density = Comfortable], [tone = Accent] (filled blue
+    button). [tone = Neutral] yields a transparent-background ghost
+    button with a gray border; the other tones yield filled
+    white-on-color buttons. The border color always equals the tone's
+    background except for [Neutral], whose border is [#d1d5db].
+
+    Precondition: none beyond the preset constructors' own.
+    Postcondition: [attrs (button ...)] is a single [style] attribute
+    whose declaration list is: the eleven base declarations in the
+    order listed above, then the density preset's three declarations,
+    in that order. *)
+val button : ?density:density -> ?tone:tone -> unit -> t
+
+(** [input ?density ?surface ()] builds a text-input recipe as a
+    [Style] payload: the [surface] preset's chrome ([background],
+    [border], and where applicable [box-shadow]/[border-radius]), then
+    the [density] preset's [padding]/[font-size]/[line-height], then
+    base layout declarations — [display: block], [width: 100%],
+    [box-sizing: border-box], [color: #1f2937], and
+    [border-radius: 6px] (which wins over the surface's radius under
+    CSS last-wins rules).
+
+    Defaults: [density = Comfortable], [surface = Muted] (muted fill,
+    hairline border). [surface = Raised] gives the input a shadowed
+    chrome; [surface = Card] a white one.
+
+    Precondition: none beyond the preset constructors' own.
+    Postcondition: [attrs (input ...)] is a single [style] attribute
+    whose declaration list is: surface declarations, then density
+    declarations, then the five base declarations, in that order. *)
+val input : ?density:density -> ?surface:surface -> unit -> t
+
+(** [badge ?density ?tone ()] builds a badge/pill recipe as a [Style]
+    payload: inline-flex centering, 1px solid border in the tone's
+    border color, fully-rounded [border-radius: 999px], semibold
+    weight, slight letter-spacing, tone foreground/background, then
+    the [density] preset's declarations.
+
+    Defaults: [density = Compact] (tight 12px text), [tone = Neutral]
+    (transparent background, dark text, gray border — an outlined
+    badge). Chromatic tones yield filled white-on-color pills.
+
+    Precondition: none beyond the preset constructors' own.
+    Postcondition: [attrs (badge ...)] is a single [style] attribute
+    whose declaration list is: the eight base declarations in the
+    order listed above, then the density preset's three declarations,
+    in that order. *)
+val badge : ?density:density -> ?tone:tone -> unit -> t
